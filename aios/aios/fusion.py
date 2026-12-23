@@ -5,6 +5,8 @@
 """
 from math import asin, atan2, cos, degrees, hypot, pi, sin, sqrt
 
+from .lang import tr
+
 G = 9.80665
 RAD = pi / 180
 
@@ -106,14 +108,14 @@ def mount_from_gravity(flat, upright):
     def unit(v):
         n = sqrt(sum(c * c for c in v))
         if n < 1.0:
-            raise ValueError("加速度几乎为零，IMU 没有正常输出")
+            raise ValueError(tr("加速度几乎为零，IMU 没有正常输出"))
         return [c / n for c in v]
 
     z = unit(flat)
     u = unit(upright)
     d = sum(a * b for a, b in zip(z, u))
     if abs(d) > 0.35:                      # 两次夹角应接近 90°，容差约 20°
-        raise ValueError("两次姿势的夹角不对：应先平放、再竖直立起来")
+        raise ValueError(tr("两次姿势的夹角不对：应先平放、再竖直立起来"))
     y = unit([10 * (u[i] - d * z[i]) for i in range(3)])
     x = [y[1] * z[2] - y[2] * z[1], y[2] * z[0] - y[0] * z[2], y[0] * z[1] - y[1] * z[0]]
     return [x, y, z]

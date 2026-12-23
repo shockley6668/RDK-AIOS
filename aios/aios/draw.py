@@ -3,6 +3,7 @@
 所有圆角形状都由同一个距离场算出来：边缘平滑，玻璃的折射、高光和暗边也从它来。
 """
 import os
+import re
 from functools import lru_cache
 from math import cos, pi, radians, sin
 
@@ -10,6 +11,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from . import config
+from .lang import tr
 from .screen import H, W, snap
 
 BG = (0, 0, 0)
@@ -32,7 +34,7 @@ def font(size, kind="r"):
     for path, index in ((config.FONT, 0),) if config.FONT else FONTS[kind] + ((_WQY, 0),):
         if os.path.exists(path):
             return ImageFont.truetype(path, size, index=index)
-    raise OSError("没有中文字体，安装 fonts-wqy-microhei")
+    raise OSError(tr("没有中文字体，安装 fonts-wqy-microhei"))
 
 
 def put(img, xy, text, size, fill=TEXT, kind="r", anchor="ls", alpha=1.0):
@@ -48,17 +50,24 @@ def put(img, xy, text, size, fill=TEXT, kind="r", anchor="ls", alpha=1.0):
     return xy[0] + (f.getlength(text) if anchor[0] == "l" else 0)
 
 
+def _words(text, f, width):
+    """拆成折行的最小单位：汉字一个一个，西文一个词一个词；一个词就比整行长时才拆成字母。"""
+    for w in re.findall(r"[^\s\u2e80-\uffff]+|.", text.replace("\t", "    ")):
+        yield from w if f.getlength(w) > width else (w,)
+
+
 def wrap(text, f, width):
-    """按像素宽度折行，中英文都逐字断。"""
+    """按像素宽度折行，中文逐字断，英文按单词断。"""
     out = []
     for para in str(text).split("\n"):
         line = ""
-        for ch in para.replace("\t", "    "):
-            if line and ch not in "，。！？；：、）》”…,.!?;:)" and f.getlength(line + ch) > width:      # 标点不放在行首
-                out.append(line)
-                line = "" if ch == " " else ch
+        for w in _words(para, f, width):
+            hang = len(w) < 3 and w[0] in "，。！？；：、）》”…,.!?;:)"                  # 标点不放在行首
+            if line and not hang and f.getlength(line + w) > width:
+                out.append(line.rstrip(" "))
+                line = "" if w == " " else w
             else:
-                line += ch
+                line += w
         out.append(line)
     return out
 
@@ -338,7 +347,7 @@ BACK = {"相机": ((240, 241, 245), (198, 200, 208)), "AI": DARK, "Model Zoo": (
         "设置": ((188, 190, 198), (120, 122, 132)), "图像分类": ((255, 190, 60), (255, 120, 0)), "目标检测": ((70, 185, 255), (0, 96, 250)),
         "旋转": ((120, 230, 130), (20, 170, 90)), "触摸": ((255, 190, 60), (255, 120, 0)), "扬声器": ((255, 120, 150), (235, 40, 90)),
         "网络": ((70, 185, 255), (0, 96, 250)), "分割": ((120, 230, 130), (20, 170, 90)), "姿态估计": ((200, 120, 255), (120, 50, 240)), "深度": ((80, 90, 220), (30, 20, 110)),
-        "文字": WHITE, "一切皆可分": ((255, 120, 150), (235, 40, 90))}
+        "文字": WHITE, "语言": ((110, 130, 255), (60, 60, 220)), "一切皆可分": ((255, 120, 150), (235, 40, 90))}
 
 
 def _icon(name, back=None):
@@ -448,6 +457,12 @@ def _icon(name, back=None):
             for r in (36, 66):
                 d.arc((140 - r, c - r, 140 + r, c + r), -48, 48, fill=255, width=16)
         _layer(px, _shape(horn), (255, 255, 255))
+    elif name == "语言":                   # 地球：外圈、赤道、两条经线
+        def globe(d):
+            d.ellipse((c - 80, c - 80, c + 80, c + 80), outline=255, width=14)
+            d.ellipse((c - 36, c - 80, c + 36, c + 80), outline=255, width=12)
+            d.line((c - 74, c, c + 74, c), fill=255, width=12)
+        _layer(px, _shape(globe), (255, 255, 255))
     elif name == "网络":
         def wave(d):
             for r in (140, 96, 52):

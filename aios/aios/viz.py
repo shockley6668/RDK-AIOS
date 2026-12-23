@@ -24,7 +24,7 @@ MAX_W, MAX_H = 320, 240
 
 
 class Viz:
-    def __init__(self, app="算法", sock=SOCK):
+    def __init__(self, app="Algorithm", sock=SOCK):
         self.app, self.addr = str(app)[:24], sock
         self.s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
         self.s.setblocking(False)
@@ -80,7 +80,7 @@ class Viz:
 def _num(x):
     x = float(x)
     if not math.isfinite(x):
-        raise ValueError("非有限数")
+        raise ValueError("not a finite number")
     return x
 
 
@@ -136,16 +136,16 @@ class Store(threading.Thread):
                 w, h, c = int(m["w"]), int(m["h"]), int(m["c"])
                 if not (0 < w <= MAX_W and 0 < h <= MAX_H and c in (1, 3)
                         and len(payload) == w * h * c):
-                    raise ValueError("图像尺寸和数据长度不符")
+                    raise ValueError("image size does not match the data")
                 boxes = [[_num(x) for x in b[:4]] + [str(b[4])[:24]]
                          for b in list(m.get("boxes", []))[:32]]
                 v = (w, h, c, payload, boxes)
             else:
-                raise ValueError("未知类型")
+                raise ValueError("unknown type")
             p = self.panels.get((app, key))
             if p is None or p["type"] != kind:
                 if p is None and len(self.panels) >= self.MAX_PANELS:
-                    raise ValueError("面板太多")
+                    raise ValueError("too many panels")
                 p = self.panels[(app, key)] = {"type": kind, "app": app, "key": key, "n": 0,
                                                "data": None, "times": deque(maxlen=60)}
                 self.version += 1
@@ -202,17 +202,17 @@ class Store(threading.Thread):
         return out
 
 
-def demo(seconds=60):
-    """没有自己的算法时看看效果：一个二阶系统的阶跃响应加圆形轨迹。"""
-    v, pos, vel, t0 = Viz("示例"), 0.0, 0.0, time.monotonic()
+def demo(seconds=60, tr=str):
+    """没有自己的算法时看看效果：一个二阶系统的阶跃响应加圆形轨迹。tr 用来翻译名字。"""
+    v, pos, vel, t0 = Viz(tr("示例")), 0.0, 0.0, time.monotonic()
     while time.monotonic() - t0 < seconds:
         t = time.monotonic() - t0
         ref = 1.0 if int(t / 3) % 2 else 0.0
         vel += (60 * (ref - pos) - 5 * vel) * 0.02
         pos += vel * 0.02
-        v.plot("阶跃响应", 目标=ref, 实际=pos)
-        v.value("误差", ref - pos)
-        v.path("轨迹", math.cos(t) * (1 + pos / 4), math.sin(t) * (1 + pos / 4))
+        v.plot(tr("阶跃响应"), **{tr("目标"): ref, tr("实际"): pos})
+        v.value(tr("误差"), ref - pos)
+        v.path(tr("轨迹"), math.cos(t) * (1 + pos / 4), math.sin(t) * (1 + pos / 4))
         time.sleep(0.02)
 
 

@@ -7,17 +7,19 @@ import os
 import shutil
 
 from . import config
-from . import hw, live, zoo  # noqa: F401  注册能力
+from . import hw, lang, live, zoo  # noqa: F401  注册能力
 from .caps import CAPS, describe, validate
+from .lang import tr
 from .rpc import Server
 
 log = logging.getLogger("aios.hw")
 
 
 def do(uid, name, args):
+    lang.refresh()                         # 刚换过语言，这次就要用上
     c = CAPS.get(name)
     if c is None or c["where"] != "hw":
-        raise ValueError(f"没有这个能力：{name}")
+        raise ValueError(tr("没有这个能力：{}", name))
     args = validate(c, args)
     if c["risk"] != "read":
         safe = {k: "***" if k == "password" and v else v for k, v in args.items()}
@@ -30,5 +32,5 @@ def main():
     s = Server(config.HW_SOCK, {"do": do})
     shutil.chown(config.HW_SOCK, group="aios")
     os.umask(0o022)
-    log.info("就绪，%d 项能力", sum(c["where"] == "hw" for c in CAPS.values()))
+    log.info(tr("就绪，%d 项能力"), sum(c["where"] == "hw" for c in CAPS.values()))
     s.serve_forever()

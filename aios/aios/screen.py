@@ -13,6 +13,7 @@ import numpy as np
 
 from . import config
 from .imu import EVENT, find_event
+from .lang import tr
 
 W, H = 480, 320                            # 横屏
 _B = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]], np.uint8)
@@ -70,10 +71,10 @@ class Drm:
             if os.path.basename(os.path.realpath(card + "/device/driver")).startswith("panel-mipi-dbi"):
                 break
         else:
-            raise OSError("没有找到微雪屏（驱动没加载，或 overlay 没生效）")
+            raise OSError(tr("没有找到微雪屏（驱动没加载，或 overlay 没生效）"))
         # 屏还归桌面管的时候，画了看不见，触摸却照样收得到，会误点到看不见的按钮。所以要先确认屏是我们的
         if "ID_SEAT=seat-aios" not in config.read(config.sys(f"/run/udev/data/c{config.read(card + '/dev')}"), ""):
-            raise OSError("屏幕还归桌面使用；运行 sudo ./install.sh --screen 并重启后由 aios 接管")
+            raise OSError(tr("屏幕还归桌面使用；运行 sudo ./install.sh --screen 并重启后由 aios 接管"))
         self.fd = os.open(config.sys("/dev/dri/" + os.path.basename(card)), os.O_RDWR | os.O_CLOEXEC)
         try:
             self._setup()
@@ -97,7 +98,7 @@ class Drm:
         self._io(0xA7, "4Q12I", 0, at(modes), 0, 0, n[4], 0, 0, 0, conn[0], *[0] * 7)
         w, h = struct.unpack_from("<4xH8xH", modes.raw)
         if (w, h) != (W, H):
-            raise OSError(f"屏幕是 {w}x{h}，需要 {W}x{H} 横屏")
+            raise OSError(tr("屏幕是 {}x{}，需要 {}x{} 横屏", w, h, W, H))
         _, _, _, _, handle, pitch, size = self._io(0xB2, "6IQ", H, W, 16, 0, 0, 0, 0)          # CREATE_DUMB
         self.id = self._io(0xAE, "7I", 0, W, H, pitch, 16, 16, handle)[0]                       # ADDFB
         self.mem = mmap.mmap(self.fd, size, offset=self._io(0xB3, "2IQ", handle, 0, 0)[2])      # MAP_DUMB

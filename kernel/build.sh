@@ -22,4 +22,4 @@ for m in panel-mipi-dbi drm_mipi_dbi drm_dma_helper gpio_backlight; do
   find "$OUT/drivers" -name "$m.ko" -exec aarch64-linux-gnu-strip --strip-debug -o "$DEST/$m.ko" {} \;
 done
 aarch64-linux-gnu-strip --strip-debug -o "$DEST/aios_bmi088.ko" "$HERE/drivers/aios_bmi088.ko"
-echo "已生成 $DEST；install.sh 里写死的 6.1.83 要一并改成 $REL"
+echo "Built $DEST. Also change the hard-coded 6.1.83 in install.sh to $REL"

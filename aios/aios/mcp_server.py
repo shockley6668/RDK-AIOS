@@ -11,6 +11,7 @@ from mcp.server.stdio import stdio_server
 
 from . import __version__
 from .caps import CAPS, schema
+from .lang import tr
 from .rpc import Remote
 from .tools import visible
 
@@ -21,10 +22,10 @@ SAY = """这是一块 RDK X5 开发板，屏幕上会显示每个连着的 AI �
 
 def tool(c):
     s = schema(c)
-    desc = c["desc"]
+    desc = tr(c["desc"])
     if c["risk"] == "control":
-        s["properties"]["reason"] = {"type": "string", "description": "给批准的人看的理由"}
-        desc += "。需要人在触摸屏或终端（aios approve）批准，最长等 2 分钟。"
+        s["properties"]["reason"] = {"type": "string", "description": tr("给批准的人看的理由")}
+        desc += tr("。需要人在触摸屏或终端（aios approve）批准，最长等 2 分钟。")
     return types.Tool(name=c["name"].replace(".", "_"), description=desc, input_schema=s,
                       annotations=types.ToolAnnotations(read_only_hint=c["risk"] == "read",
                                                         destructive_hint=c["risk"] == "control"))
@@ -40,7 +41,7 @@ class Presence:
         """第一次收到请求时才知道对方叫什么。"""
         if not self.who["name"]:
             info = getattr(ctx.session.client_params, "client_info", None)
-            self.who["name"] = getattr(info, "title", None) or getattr(info, "name", None) or "AI 工具"
+            self.who["name"] = getattr(info, "title", None) or getattr(info, "name", None) or tr("AI 工具")
             threading.Thread(target=self.beat, daemon=True).start()
 
     def tell(self, event):
@@ -73,14 +74,14 @@ def build(call, here):
         reason = args.pop("reason", "")
         try:
             if params.name not in names:
-                raise Remote(f"没有这个工具：{params.name}")
+                raise Remote(tr("没有这个工具：{}", params.name))
             r = await asyncio.to_thread(call, "ai", name=names[params.name], args=args, reason=reason, who=here.who)
             text, err = r if isinstance(r, str) else json.dumps(r, ensure_ascii=False), False
         except (OSError, Remote) as e:
             text, err = f"{e}", True
         return types.CallToolResult(content=[types.TextContent(type="text", text=text)], is_error=err)
 
-    return Server("aios-rdk", version=__version__, instructions=SAY, on_list_tools=list_tools, on_call_tool=call_tool)
+    return Server("aios-rdk", version=__version__, instructions=tr(SAY), on_list_tools=list_tools, on_call_tool=call_tool)
 
 
 def main(call):

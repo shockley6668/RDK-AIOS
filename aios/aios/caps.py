@@ -9,6 +9,8 @@ where:
 """
 import re
 
+from .lang import tr
+
 CAPS = {}
 TYPES = {"string": str, "integer": int, "number": (int, float), "boolean": bool, "array": list}
 
@@ -29,7 +31,7 @@ def cap(cap_name, risk, desc, /, where="hw", **params):
 def schema(c):
     props = {}
     for k, p in c["params"].items():
-        s = {"type": p["type"], "description": p["description"]}
+        s = {"type": p["type"], "description": tr(p["description"])}
         if p["type"] == "array":
             s["items"] = {"type": "string"}
         if p["enum"]:
@@ -45,34 +47,34 @@ def signature(c):
     for k, p in c["params"].items():
         t = "|".join(map(str, p["enum"])) if p["enum"] else p["type"]
         parts.append(f"{k}{'?' if p['optional'] else ''}:{t}")
-    return f"{c['name']}({', '.join(parts)}){' [需批准]' if c['risk'] == 'control' else ''} {c['desc']}"
+    return f"{c['name']}({', '.join(parts)}){tr(' [需批准]') if c['risk'] == 'control' else ''} {tr(c['desc'])}"
 
 
 def validate(c, args):
     """校验并补默认值。来自 AI、MCP 或 socket 的参数一律先过这里。"""
     if not isinstance(args, dict):
-        raise ValueError("参数必须是对象")
+        raise ValueError(tr("参数必须是对象"))
     out = {}
     for k in args:
         if k not in c["params"]:
-            raise ValueError(f"{c['name']} 没有参数 {k}；可用：{', '.join(c['params']) or '无'}")
+            raise ValueError(tr("{} 没有参数 {}；可用：{}", c['name'], k, ', '.join(c['params']) or tr('无')))
     for k, p in c["params"].items():
         if args.get(k) is None:
             if not p["optional"]:
-                raise ValueError(f"缺少参数 {k}：{p['description']}")
+                raise ValueError(tr("缺少参数 {}：{}", k, tr(p['description'])))
             out[k] = p["default"]
             continue
         v = args[k]
         if not isinstance(v, TYPES[p["type"]]) or (isinstance(v, bool) and p["type"] != "boolean"):
-            raise ValueError(f"参数 {k} 应为 {p['type']}")
+            raise ValueError(tr("参数 {} 应为 {}", k, p['type']))
         if p["type"] == "array" and not all(isinstance(x, str) for x in v):
-            raise ValueError(f"参数 {k} 的元素应为字符串")
+            raise ValueError(tr("参数 {} 的元素应为字符串", k))
         if p["type"] == "string" and "\0" in v:
-            raise ValueError(f"参数 {k} 含有非法字符")
+            raise ValueError(tr("参数 {} 含有非法字符", k))
         if p["enum"] and v not in p["enum"]:
-            raise ValueError(f"参数 {k} 只能是 {' / '.join(map(str, p['enum']))}")
+            raise ValueError(tr("参数 {} 只能是 {}", k, ' / '.join(map(str, p['enum']))))
         if (p["min"] is not None and v < p["min"]) or (p["max"] is not None and v > p["max"]):
-            raise ValueError(f"参数 {k} 超出范围 {p['min']}–{p['max']}")
+            raise ValueError(tr("参数 {} 超出范围 {}–{}", k, p['min'], p['max']))
         out[k] = v
     return out
 

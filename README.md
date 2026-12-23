@@ -63,7 +63,7 @@ sudo ./install.sh --screen --imu
 - `sudo ./install.sh --uninstall` removes everything and restores the boot configuration.
 - The bundled kernel modules are for 6.1.83 only. For other versions, rebuild them with `kernel/build.sh`.
 
-The on-screen interface and the CLI help are in Chinese for now.
+The screen, the CLI and what AI tools read are in English by default. To switch to Chinese, tap **Settings → Language / 语言** or run `aios screen language zh`. It takes effect at once.
 
 ## Connect an agent with one sentence
 
@@ -113,7 +113,7 @@ aios doctor                                   # self-check
 
 Run `aios --help` for everything, and add `--help` to any group for its parameters.
 
-`aios ask` takes plain language, for example `aios ask "看到了什么？"` ("what do you see?"). With a local model, the routing to the camera, sensors and pins recognises Chinese only. Questions in other languages go straight to the language model.
+`aios ask` takes plain language, for example `aios ask "What do you see?"` or `aios ask "Turn on the LED on pin 11"`. It understands English and Chinese, and answers in the language of the question.
 
 ## Local models
 

@@ -8,6 +8,8 @@ import threading
 from collections import deque
 from math import cos, hypot, sin, sqrt
 
+from .lang import tr
+
 RAD = 0.017453292519943295
 
 
@@ -188,6 +190,6 @@ class Odom:
         with self.lock:
             t = 0.0 if self.still else self.now - self.t0
             live = sum(hypot(*(b[i] - a[i] for i in (1, 2, 3))) for a, b in zip(self.seg[::5], self.seg[5::5]))
-            return {"state": "等待静止" if self.m is None else "静止" if self.still else "移动中",
+            return {"state": tr("等待静止") if self.m is None else tr("静止") if self.still else tr("移动中"),
                     "position_m": [round(x, 3) for x in self.p], "from_start_m": round(hypot(*self.p), 3), "distance_m": round(self.dist + live, 3),
                     "speed_mps": round(hypot(*self.v), 3), "moving_seconds": round(t, 1), "error_m": round(hypot(self.err, 0.05 * t * t / 2 + 0.02 * live), 3)}

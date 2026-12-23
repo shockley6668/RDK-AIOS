@@ -24,6 +24,10 @@ import types
 import cv2
 import numpy as np
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + "/../..")
+from aios.lang import tr  # noqa: E402  只借这一个模块，用完把路径去掉，别让系统 Python 混进 aios 环境里的包
+sys.path.pop(0)
+
 W, H = 360, 270                            # 屏上取景框的大小，和相机一样是 4:3
 script, source, out_dir, extra = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
 module = os.path.splitext(os.path.basename(script))[0]
@@ -59,7 +63,7 @@ class Source(threading.Thread):
         self.live = source.startswith("/dev/")
         self.cap = cv2.VideoCapture(source, cv2.CAP_V4L2) if self.live else cv2.VideoCapture(source)
         if not self.cap.isOpened():
-            fail(f"打不开 {source}")
+            fail(tr("打不开 {}", source))
         if self.live:
             self.cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
             self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
@@ -88,7 +92,7 @@ class Source(threading.Thread):
         self.fresh.wait(10)
         self.fresh.clear()
         if self.dead or self.frame is None:
-            fail("相机断开了" if self.live else "视频读不出来")
+            fail(tr("相机断开了") if self.live else tr("视频读不出来"))
         return self.frame.copy()
 
 
@@ -96,7 +100,7 @@ class Photo:
     def __init__(self):
         self.img = cv2.imread(source)
         if self.img is None:
-            fail(f"读不出图片 {source}")
+            fail(tr("读不出图片 {}", source))
 
     def start(self):
         pass
@@ -164,7 +168,7 @@ def main():
     mod = load()
     now = {"in": None, "out": None, "found": []}
     if not hasattr(mod, "main"):
-        fail(f"{task} 的结构和官方示例不同，不能实时运行")
+        fail(tr("{} 的结构和官方示例不同，不能实时运行", task))
     models, names = {}, {}
 
     def once(cls):
@@ -272,7 +276,7 @@ def main():
             mod.main()
         ms = (time.monotonic() - t0) * 1000
         if not models:
-            fail(text.getvalue().strip()[-300:] or "模型没有加载")
+            fail(text.getvalue().strip()[-300:] or tr("模型没有加载"))
         found = now["found"] or [{"label": a.split(",")[0].strip(), "score": float(b), "box": None}
                                  for a, b in re.findall(r"^(.+): (0\.\d+|1\.0+)$", text.getvalue(), re.M)]
         if out_dir == "-":

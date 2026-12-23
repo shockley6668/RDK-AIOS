@@ -16,7 +16,7 @@ import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE + "/../aios")
-from aios import agents, caps, config, devices, draw, fusion, hw, hwd, imu, live as live_mod, local, odom, rpc, rules, screen, tools, ui, viz, zoo  # noqa: E402
+from aios import agents, apps, caps, config, devices, draw, en, fusion, hw, hwd, imu, lang, live as live_mod, local, odom, rpc, rules, screen, tools, ui, viz, zoo  # noqa: E402
 from aios.agent import Agent  # noqa: E402
 from aios.daemon import App  # noqa: E402
 
@@ -26,6 +26,13 @@ def put(root, path, text=""):
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(str(text))
     return p
+
+
+@pytest.fixture(autouse=True)
+def chinese(monkeypatch):
+    """下面的测试大多对照中文原文；英文界面的测试在最后，用 english 换过去。"""
+    monkeypatch.setenv("AIOS_LANG", "zh")
+    lang.refresh()
 
 
 @pytest.fixture
@@ -1309,3 +1316,164 @@ def test_ai_page_camera_and_model_picker(small):
     u.vision = {"status": "running", "task": "camera", "seq": 1, "w": 4, "h": 2, "fps": 8, "ms": 0, "found": []}
     see(u, "系统")
     assert did[-1] == ("vision.stop", {})                                                # 离开就关相机
+
+
+# ---------------------------------------------------------------- 界面语言
+@pytest.fixture
+def english(chinese, monkeypatch):
+    monkeypatch.delenv("AIOS_LANG")
+    monkeypatch.setattr(config, "STATE", "/nonexistent")
+    lang.refresh()                         # 什么都没选过，就是英文
+
+
+def source_strings():
+    """代码里每一处写着中文、又不是说明文字的字符串。"""
+    import ast
+    top = HERE + "/../aios/aios/"
+    for f in sorted(os.listdir(top)) + ["helpers/" + f for f in os.listdir(top + "helpers")]:
+        if f.endswith(".py") and f not in ("lang.py", "en.py"):
+            tree = ast.parse(open(top + f).read())
+            docs = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr)}
+            for n in ast.walk(tree):
+                if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs and lang.CJK.search(n.value):
+                    yield f, n.lineno, n.value
+
+
+def test_every_text_has_english():
+    import string
+    known = {"apps.py": 7, "cli.py": 1, "live.py": 1, "ui.py": 4}      # 类别中文名、认人输入的「是」、合成用的吩咐、旧页名和日期
+    missing = [x for x in source_strings() if x[2] not in en.TEXT and "|" not in x[2]]
+    count = {f: sum(x[0] == f for x in missing) for f in {x[0] for x in missing}}
+    assert count == known, [x for x in missing if x[0] not in known or count[x[0]] != known[x[0]]]
+    assert not [m[k] for m in zoo.CATALOG.values() for k in ("name", "kind", "note") if lang.CJK.search(m[k]) and m[k] not in en.TEXT]
+    holes = lambda t: sorted(f or "" for _, k, f, _ in string.Formatter().parse(t) if k is not None)
+    for zh, e in en.TEXT.items():
+        assert not lang.CJK.search(e) or zh == e, e
+        assert re.findall("%[sd]", zh) == re.findall("%[sd]", e), e
+        if '{"' not in zh and '"{' not in zh and "{json}" not in zh:
+            assert holes(zh) == holes(e), e
+
+
+def test_english_is_default_and_choice_is_remembered(english, app, monkeypatch):
+    lang.refresh()
+    assert lang.now() == "en" and lang.tr("相机") == "Camera" and lang.tr("{} 分钟", 3) == "3 min"
+    r = app.tools.call("screen.language", {"lang": "zh"}, ai=False)
+    assert r == "界面语言已换成中文" and lang.now() == "zh"
+    lang._seen["lang"] = "en"
+    lang.refresh()                         # 重启后还是选过的那种，环境变量也盖不过它
+    monkeypatch.setenv("AIOS_LANG", "en")
+    lang.refresh()
+    assert lang.now() == "zh" and lang.tr("相机") == "相机"
+    assert "English" in app.tools.call("screen.language", {"lang": "en"}, ai=False)
+    with pytest.raises(ValueError):
+        app.tools.call("screen.language", {"lang": "fr"}, ai=False)
+    with open(config.STATE + "/lang.json", "w") as f:
+        f.write("坏的")
+    lang.refresh()
+    assert lang.now() == "en"
+    with lang.using("zh"):
+        assert lang.tr("相机") == "相机"
+    assert lang.tr("相机") == "Camera"
+
+
+def test_switch_language_in_settings(app, monkeypatch):
+    monkeypatch.delenv("AIOS_LANG")
+    lang.refresh()
+    u, s = app.ui, app.ui.apps["设置"]
+    u.on_do = lambda name, args: app.tools.call(name, args, ai=False)
+    before = see(u, "Settings").copy()
+    assert u.page == "设置"
+    for want in ("zh", "en"):
+        y = next(y for y, r, _, _ in s.spots()[0] if r[0] == "语言")
+        tap(u, 240, apps.TOP + y - s.scroll.pos + 22)
+        while not u.events.empty():
+            u._event(*u.events.get_nowait())
+        now = u.settle().copy()
+        assert lang.now() == want
+        assert (now.tobytes() == before.tobytes()) == (want == "en")        # 换过去整页都变，换回来和原来一样
+
+
+def test_english_pages_have_no_chinese(english, app, monkeypatch):
+    from PIL import ImageDraw
+    lang.refresh()
+    seen, real = [], ImageDraw.ImageDraw.text
+    monkeypatch.setattr(ImageDraw.ImageDraw, "text", lambda d, xy, t, *a, **k: (seen.append(str(t)), real(d, xy, t, *a, **k))[1])
+    u = app.ui
+    u.tasks = [{"task": m["id"], **zoo.about(m), "ready": m["id"] == "yolo26", "prompts": False, "size_mb": 4} for m in zoo.CATALOG.values()]
+    u.can_talk, u.brain, app.imu.source = True, QWEN, "sim"
+    for dev in ({"cameras": [], "mics": [], "speakers": []}, {"cameras": CAM, "mics": CAM, "speakers": CAM}):
+        u.devices = dev
+        for desk in (0, 1):
+            u.desk = desk
+            for p in u.pages():
+                see(u, p)
+                assert u.page == p and see(u, lang.tr(p)) and u.page == p       # 英文页名也能打开
+    u.agents.report("waiting", "", "Codex")
+    see(u, "Agent")
+    u.open(ui.Modal.approve("aios gpio write 11 1", "", 60))
+    u._draw()
+    left = {t for t in seen if lang.CJK.search(t)}
+    assert left <= {"Language / 语言"} and {"Settings", "Approve", "Deny", "Get"} <= set(seen), left
+    assert any(t.startswith("Needs you") for t in seen)
+
+
+def test_english_wraps_by_word():
+    f = draw.font(16)
+    text = "A blue bus is parked by the road, and three people are standing next to it."
+    lines = draw.wrap(text, f, 150)
+    assert " ".join(lines) == text and len(lines) > 2 and all(f.getlength(x) <= 156 for x in lines)
+    assert all(f.getlength(x) <= 150 for x in draw.wrap("x" * 80, f, 150))        # 一个词比一行还长才拆开
+    assert "".join(draw.wrap("停在路边的公交车旁边站着三个人", f, 100)) == "停在路边的公交车旁边站着三个人"
+
+
+def test_route_english_questions():
+    for q, want in {"What do you see?": "look", "How many people?": "look", "What is in front of me?": "look", "System healthy?": "facts", "Is the system healthy?": "facts",
+                    "What's plugged in?": "facts", "What devices are connected?": "facts", "Is the board level?": "facts", "Turn on the LED on pin 11": "act",
+                    "Set pin 11 high": "act", "Flip the screen": "act", "Stop the camera": "act", "How do I open the camera?": "facts", "When a person appears set pin 11 high": "act", "When should I stop the camera?": "facts", "What is a PID controller?": "chat", "Hello": "chat"}.items():
+        assert local.route(q) == want, q
+
+
+def test_local_model_speaks_the_language_of_the_question(english, small, monkeypatch):
+    lang.refresh()
+    assert small.ask("System healthy?")[0].startswith("Overall: OK\nHottest sensor 57 °C")
+    assert small.ask("系统健康吗？")[0].startswith("总体：正常\n最高温度 57 度")          # 用中文问就用中文答
+    small.ui.devices["cameras"] = [{"dev": "/dev/video0", "name": "x"}]
+    assert small.ask("How many people?")[0] == "There are 2 people in view."
+    assert "Camera: x" in small.ask("What's plugged in?")[0]
+    small.ui.page, small.said = "AI", ["A red square."]
+    assert small.ask("What do you see?") == ("A red square.", False) and "Answer in English" in json.dumps(small.seen[-1])
+    small.said = ["The board is at 57 °C, nothing to worry about."]
+    a = small.ask("Why is the board hot?")[0]
+    assert a.startswith("The board is at 57 °C") and "Measured\nOverall: OK" in a
+
+
+def test_english_commands_still_need_approval(english, small, monkeypatch):
+    lang.refresh()
+    picks, acted = [], lambda: [d for d in small.did if d[0] == "gpio.write"]
+    monkeypatch.setattr(live_mod, "llm_pick", lambda m, specs: picks.pop(0))
+    for q in ("Turn on the air conditioner", "If you see someone, turn on the LED on pin 11", "Turn off pin 11 after 10 seconds", "Don't turn on pin 11", "When a person appears set pin 11 high"):
+        assert "nothing was done" in small.ask(q)[0].lower() and not acted(), q
+    picks.append(("gpio_write", {"pin": 5, "level": 1}))
+    assert "which pin" in small.ask("Turn on the LED on pin 11")[0] and not acted()          # X5 里的 5 不算引脚号
+    for ok, want in ((False, "You did not approve it"), (True, "Done: aios gpio write 11 1")):
+        picks.append(("gpio_write", {"pin": 11, "level": 1}))
+        t, out = in_thread(lambda: small.ask("Turn on the LED on pin 11"))
+        p = small.m_pending(0)[0]
+        assert p["command"] == "aios gpio write 11 1" and p["reason"] == "You said: Turn on the LED on pin 11"
+        small.m_decide(0, p["id"], ok)
+        t.join(3)
+        assert out[0][0].startswith(want)
+    assert len(acted()) == 1
+
+
+def test_cli_and_mcp_in_english(live):
+    app, env = live
+    env = {k: v for k, v in env.items() if k != "AIOS_LANG"} | {"AIOS_STATE": config.STATE}
+    for args in (["--help"], ["tools"], ["screen", "--help"], ["infer", "run", "--help"], ["connect"]):
+        r = cli(env, *args)
+        assert r.returncode == 0 and not lang.CJK.search(r.stdout + r.stderr), (args, r.stdout[-400:], r.stderr[-400:])
+    assert "[needs approval]" in cli(env, "tools").stdout
+    assert cli(env, "screen", "language", "zh").stdout.strip().strip('"') == "界面语言已换成中文"
+    assert "没有 I2C31" in cli(env, "i2c", "scan", "31").stderr and "[需批准]" in cli(env, "tools").stdout        # 三个进程一起换
+    cli(env, "screen", "language", "en")
+    assert "There is no I2C31" in cli(env, "i2c", "scan", "31").stderr

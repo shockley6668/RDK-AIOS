@@ -5,10 +5,11 @@ from functools import lru_cache
 
 from PIL import Image, ImageDraw, ImageFilter
 
-from . import __version__, config
+from . import __version__, config, lang
 from .agents import STATES
 from .draw import (AMBER, AXIS, BG, BLUE, CARD, CARD2, DIM, EDGES, GREEN, H, LINE, RED, SERIES, TEXT, W, bar, bubble, card, curves, disc,
                    fit, font, glow, halo, nice, orb, picture, put, ring, scene, stamp, window_mask, wrap)
+from .lang import tr
 from .ui import Hot, Scroll, Spring, center
 
 TOP, END = 44, 304                         # 导航栏下沿、内容下沿；再往下是底部横条
@@ -28,8 +29,9 @@ _NAMES = dict(zip([w for part in _EN.split("|") for w in ([part] if part in _SPA
 _NAMES.update({"tvmonitor": "电视", "sofa": "沙发", "pottedplant": "盆栽", "diningtable": "餐桌", "aeroplane": "飞机", "motorbike": "摩托车"})       # 有些模型用旧叫法
 
 
-def zh(label):
-    return _NAMES.get(label, label)
+def named(label):
+    """模型给的英文类别名，换成当前语言。"""
+    return _NAMES.get(label, label) if lang.now() == "zh" else label
 
 
 def pill(img, box, text, fill=CARD2, color=TEXT, size=14):
@@ -50,7 +52,7 @@ def finder(img, box, frame, v, r=0):
         a, b, c, e = f["box"][0] * w, f["box"][1] * h, f["box"][2] * w, f["box"][3] * h
         if c - a < 3 or e - b < 3:
             continue
-        name = zh(f["label"])
+        name = named(f["label"])
         col = SERIES[sum(map(ord, f["label"])) % len(SERIES)]
         d.rounded_rectangle((a, b, c, e), min(8, (c - a) / 3, (e - b) / 3), outline=col, width=2)
         tw, ty = font(12, "b").getlength(name) + 12, max(1, b - 9)
@@ -94,7 +96,7 @@ class App:
 
     def frame(self, img):
         self.back(img)
-        center(img, self.name, 28, 17, kind="b")
+        center(img, tr(self.name), 28, 17, kind="b")
 
     @staticmethod
     def back(img, fill=CARD2, alpha=1.0):
@@ -217,11 +219,11 @@ class Camera(App):
         else:
             if v["status"] == "loading" and self.blur:
                 finder(img, self.VIEW, self.blur, {})
-            text = {"loading": f"正在启动{u.task_name()}", "running": "正在取图"}.get(v["status"], "点右边的按钮打开相机")
+            text = {"loading": tr("正在启动{}", u.task_name()), "running": tr("正在取图")}.get(v["status"], tr("点右边的按钮打开相机"))
             if v["status"] == "error":
-                text = v.get("error", "相机停了")
+                text = v.get("error", tr("相机停了"))
             if not u.devices["cameras"]:
-                text = "插上 USB 相机就能用"
+                text = tr("插上 USB 相机就能用")
         if text:
             for i, s in enumerate(wrap(text, font(16, "b"), x1 - x0 - 60)[:3]):
                 center(img, s, 140 + i * 24, 16, kind="b", x=(x0 + x1) / 2)
@@ -229,9 +231,9 @@ class Camera(App):
 
     def _side(self, img):
         u, v = self.ui, self.ui.vision
-        put(img, (374, 28), fit(u.task_name() if v["status"] in ("running", "loading") else "相机", font(15, "b"), 100), 15, kind="b")
+        put(img, (374, 28), fit(u.task_name() if v["status"] in ("running", "loading") else tr("相机"), font(15, "b"), 100), 15, kind="b")
         if v["status"] == "running":
-            put(img, (374, 46), f"{v['fps']:.0f} 帧/秒" + (f"  {v['ms']:.0f}ms" if v["ms"] else ""), 11, DIM)
+            put(img, (374, 46), tr("{:.0f} 帧/秒", v['fps']) + (f"  {v['ms']:.0f}ms" if v["ms"] else ""), 11, DIM)
             for i, (name, n) in enumerate(u.found()[:3]):
                 y = 88 + i * 40
                 x = put(img, (374, y), str(n), 30 if isinstance(n, int) else 20, kind="n")
@@ -304,11 +306,11 @@ class Ai(App):
         v, tip = u.vision, None
         if u.chat["look"]:
             finder(img, box, u.chat["look"], {}, 16)
-            tip = None if u.chat["busy"] else "点一下回到实时画面"
+            tip = None if u.chat["busy"] else tr("点一下回到实时画面")
         elif v["status"] == "running" and (im := u.live_frame()):
             finder(img, box, im, v, 16)
         else:
-            s = {"loading": "正在打开相机", "error": "相机停了，点这里重开"}.get(v["status"], "点这里打开相机") if u.devices["cameras"] else "插上 USB 相机，就能对着画面提问"
+            s = {"loading": tr("正在打开相机"), "error": tr("相机停了，点这里重开")}.get(v["status"], tr("点这里打开相机")) if u.devices["cameras"] else tr("插上 USB 相机，就能对着画面提问")
             stamp(img, "相机", (box[0] + box[2]) / 2, 124, 44)
             center(img, s, 172, 13, DIM, x=(box[0] + box[2]) / 2)
         if tip:
@@ -323,7 +325,7 @@ class Ai(App):
         if p:
             card(img, (x0, y0, max(x0 + y1 - y0, x0 + (x1 - x0) * p), y1), 99, BLUE)
         put(img, (x0 + 14, y0 + 19), fit(name, font(13, "b"), 140), 13, kind="b")
-        put(img, (x1 - 14, y0 + 19), "换模型" if state in ("就绪", "点按使用") else state, 12, TEXT if p else DIM, anchor="rs")
+        put(img, (x1 - 14, y0 + 19), tr("换模型") if state in (tr("就绪"), tr("点按使用")) else state, 12, TEXT if p else DIM, anchor="rs")
 
     def _sheet(self):
         """右边的问和答，排成一张长图。"""
@@ -354,14 +356,14 @@ class Ai(App):
             img.paste(picture(px), (round(cx - 38), 62), Image.fromarray((a * 255).astype("uint8")))
             if loading:
                 p, left = u.llm.get("progress", 0), u.llm.get("left")
-                center(img, "正在加载 " + u.llm.get("name", "模型").split("-")[0], 170, 15, kind="b", x=cx)
+                center(img, tr("正在加载 {}", u.llm.get("name", tr("模型")).split("-")[0]), 170, 15, kind="b", x=cx)
                 bar(img, (x0 + 18, 184, x1 - 18, 191), p, BLUE)
                 center(img, f"{100 * p:.0f}%", 218, 20, kind="n", x=cx)
-                center(img, f"还要约 {left:.0f} 秒" if left else "正在读取模型文件", 240, 12, DIM, x=cx)
+                center(img, tr("还要约 {:.0f} 秒", left) if left else tr("正在读取模型文件"), 240, 12, DIM, x=cx)
             else:
-                center(img, "想知道什么？", 176, 18, kind="b", x=cx)
-                center(img, "点下面的问题，或在终端运行", 202, 12, DIM, x=cx)
-                center(img, 'aios ask "前面有什么？"', 222, 12, DIM, "m", x=cx)
+                center(img, tr("想知道什么？"), 176, 18, kind="b", x=cx)
+                center(img, tr("点下面的问题，或在终端运行"), 202, 12, DIM, x=cx)
+                center(img, tr('aios ask "前面有什么？"'), 222, 12, DIM, "m", x=cx)
             return
         sheet = self._sheet()
         if self.follow:
@@ -388,10 +390,10 @@ class Zoo(App):
 
     @staticmethod
     def kind(t):
-        k = t.get("kind")
+        k, name = lang.source(t.get("kind")), lang.source(t["name"])
         if k in Zoo.KINDS:
             return k
-        return next((v for s, v in (("分割", "分割"), ("姿态", "姿态估计"), ("分类", "图像分类")) if s in t["name"]), "目标检测")
+        return next((v for s, v in (("分割", "分割"), ("姿态", "姿态估计"), ("分类", "图像分类")) if s in name), "目标检测")
 
     def cells(self):
         """两列：先是装好能直接打开的，再按用途排还没下载的。返回 [(标题, y)]、[(算法, x, y)] 和总高度。"""
@@ -415,12 +417,12 @@ class Zoo(App):
             heads, cells, total = self.cells()
             img = Image.new("RGB", (W, max(1, total)), BG)
             for name, y in heads:
-                put(img, (14, y + 23), name, 18, kind="b")
+                put(img, (14, y + 23), tr(name), 18, kind="b")
             for t, x, y in cells:
                 stamp(img, self.kind(t), x + 24, y + 25, 42)
                 put(img, (x + 53, y + 23), fit(t["name"], font(14, "b"), 114), 14, kind="b")
                 put(img, (x + 53, y + 40), fit(t.get("note", "") if t["ready"] else f"{t.get('size_mb', 0):.0f}MB  {t.get('note', '')}", font(11), 112), 11, DIM)
-                pill(img, self.button(t, x, y), "打开" if t["ready"] else "获取", CARD2, BLUE, 13)
+                pill(img, self.button(t, x, y), tr("打开") if t["ready"] else tr("获取"), CARD2, BLUE, 13)
             self._sheet = key, img
         return self._sheet[1]
 
@@ -452,12 +454,12 @@ class Zoo(App):
         u = self.ui
         if t["ready"]:
             if not u.devices["cameras"]:
-                return u.notice("插上 USB 相机就能运行")
+                return u.notice(tr("插上 USB 相机就能运行"))
             u.apps["相机"].pick(t["task"])
             from .draw import face
             u._open("相机", (x + 3, y + 4, x + 45, y + 46), face(self.kind(t)))
         elif u.zoo["status"] == "downloading" or self.want:
-            u.notice("正在下载别的模型，等它装完")
+            u.notice(tr("正在下载别的模型，等它装完"))
         else:
             self.want = t["task"]
             u.on_do("zoo.get", {"model": t["task"]})
@@ -476,7 +478,7 @@ class Attitude(App):
 
     def frame(self, img):
         super().frame(img)
-        pill(img, (384, 8, 470, 36), "航向归零", CARD2, BLUE, 13)
+        pill(img, (384, 8, 470, 36), tr("航向归零"), CARD2, BLUE, 13)
         card(img, (244, 46, 472, 172), 16)
         card(img, (244, 178, 472, 302), 16)
 
@@ -490,8 +492,8 @@ class Attitude(App):
 
     def regions(self):
         return [("board", (4, 44, 240, 238), 0.1, self._board), ("angles", (4, 240, 240, 302), 0.2, self._angles),
-                ("gyro", (250, 50, 468, 168), 0.25, lambda i: self._curve(i, 50, "角速度 °/s", 0, 4.0)),
-                ("acc", (250, 182, 468, 298), 0.25, lambda i: self._curve(i, 182, "加速度 m/s²", 3, 1.0))]
+                ("gyro", (250, 50, 468, 168), 0.25, lambda i: self._curve(i, 50, tr("角速度 °/s"), 0, 4.0)),
+                ("acc", (250, 182, 468, 298), 0.25, lambda i: self._curve(i, 182, tr("加速度 m/s²"), 3, 1.0))]
 
     def _board(self, img):
         im = self.ui.imu
@@ -506,17 +508,17 @@ class Attitude(App):
         # 模块的 Y 轴朝网口/USB 端；经安装矩阵换到屏幕系后，就知道接口在左端还是右端
         scene(view, rot, 1 if im.mount[0][1] >= 0 else -1, 1.5)
         img.paste(view, (4, 58))
-        text = "静止，正在校零偏" if still > 1 else "跟踪中" if trust else "剧烈运动，只用陀螺仪"
+        text = tr("静止，正在校零偏") if still > 1 else tr("跟踪中") if trust else tr("剧烈运动，只用陀螺仪")
         put(img, (14, 58), text, 12, DIM if trust else AMBER)
         if not im.calibrated:
-            put(img, (14, 236), "和实物对不上？运行 aios calibrate", 11, DIM)
+            put(img, (14, 236), tr("和实物对不上？运行 aios calibrate"), 11, DIM)
 
     def _angles(self, img):
         im = self.ui.imu
         fault, (_, side, lean) = im.fault(), im.level()
         with im.lock:
             yaw = im.filter.euler()[2]
-        for i, (name, v) in enumerate((("左右", side), ("前后", lean), ("航向", yaw))):
+        for i, (name, v) in enumerate(((tr("左右"), side), (tr("前后"), lean), (tr("航向"), yaw))):
             x = 14 + i * 76
             disc(img, x + 4, 253, 4, AXIS[i])
             put(img, (x + 13, 258), name, 12, DIM)
@@ -526,7 +528,7 @@ class Attitude(App):
         im = self.ui.imu
         rows = self.frozen or list(im.plot)
         rng = curves(img, (250, y + 24, 466, y + 114), [[r[off + i] for r in rows] for i in range(3)], AXIS, im.PLOT_LEN, floor)
-        put(img, (256, y + 14), title + ("  已暂停" if self.frozen else ""), 12, DIM)
+        put(img, (256, y + 14), title + (tr("  已暂停") if self.frozen else ""), 12, DIM)
         if rng:
             put(img, (464, y + 14), f"{nice(rng[0])} … {nice(rng[1])}", 11, DIM, anchor="rs")
 
@@ -538,7 +540,7 @@ class System(App):
 
     def frame(self, img):
         super().frame(img)
-        for b, t in ((self.CPU, "CPU"), (self.BPU, "BPU"), (self.MEM, "内存"), (self.HOT, "温度"), (self.NET, "网络")):
+        for b, t in ((self.CPU, "CPU"), (self.BPU, "BPU"), (self.MEM, tr("内存")), (self.HOT, tr("温度")), (self.NET, tr("网络"))):
             card(img, b, 16)
             put(img, (b[0] + 14, b[1] + 22), t, 13, DIM, "b")
 
@@ -566,7 +568,7 @@ class System(App):
         v = self.ui.vision
         if v["status"] == "running" and v.get("task") != "camera":
             put(img, (b[2] - 14, b[1] + 22), fit(self.ui.task_name(), font(12), 110), 12, DIM, anchor="rs")
-            put(img, (b[2] - 14, b[1] + 50), f"{v['fps']:.0f} 帧/秒", 14, kind="b", anchor="rs")
+            put(img, (b[2] - 14, b[1] + 50), tr("{:.0f} 帧/秒", v['fps']), 14, kind="b", anchor="rs")
         curves(img, (b[0] + 10, b[1] + 62, b[2] - 10, b[3] - 10), [s["bpu"]], (GREEN,), 120, fill=True)
 
     def _mem(self, img):
@@ -575,7 +577,7 @@ class System(App):
         p = m["used_mb"] / max(1, m["total_mb"])
         bar(img, (b[0] + 14, b[1] + 66, b[2] - 14, b[1] + 73), p, RED if p > 0.9 else AMBER)
         d = shutil.disk_usage("/")
-        put(img, (b[0] + 14, b[1] + 106), f"磁盘还剩 {d.free / 1e9:.0f} GB", 12, DIM)
+        put(img, (b[0] + 14, b[1] + 106), tr("磁盘还剩 {:.0f} GB", d.free / 1e9), 12, DIM)
 
     def _hot(self, img):
         t, b = sorted(self.ui.sample()["temp"].items(), key=lambda t: -t[1]), self.HOT
@@ -586,7 +588,7 @@ class System(App):
 
     def _net(self, img):
         b = self.NET
-        ips = sorted(self.ui.sample()["ip"].items(), key=lambda k: not k[0].startswith(("wlan", "eth")))[:3] or [("没有连接", "")]
+        ips = sorted(self.ui.sample()["ip"].items(), key=lambda k: not k[0].startswith(("wlan", "eth")))[:3] or [(tr("没有连接"), "")]
         for i, (k, v) in enumerate(ips):
             put(img, (b[0] + 14, b[1] + 42 + i * 29), k, 11, DIM)
             put(img, (b[0] + 14, b[1] + 56 + i * 29), v, 13, kind="b")
@@ -623,12 +625,12 @@ class Voice(App):
 
     def _say(self, img):
         v = self.ui.voice
-        center(img, self.SAY.get(v["status"], v.get("error", v["status"])), 198, 17, kind="b")
+        center(img, tr(self.SAY[v["status"]]) if v["status"] in self.SAY else v.get("error", v["status"]), 198, 17, kind="b")
         for i, s in enumerate(wrap(v.get("reply", "") or "", font(14), 420)[-2:]):
             center(img, s, 224 + i * 21, 14, DIM)
 
     def _key(self, img):
-        pill(img, (150, 262, 330, 298), "结束对话" if self.talking() else "开始对话", RED if self.talking() else BLUE, size=15)
+        pill(img, (150, 262, 330, 298), tr("结束对话") if self.talking() else tr("开始对话"), RED if self.talking() else BLUE, size=15)
 
 
 # ---------------------------------------------------------------- 数据：用户自己的程序推来的曲线、图像
@@ -680,7 +682,7 @@ class Data(App):
         self.scroll.limit = max(0, total - (y1 - y0))
         self.scroll.step(time.monotonic())
         if not items:
-            for i, line in enumerate(self.HOWTO.split("\n")):
+            for i, line in enumerate(tr(self.HOWTO).split("\n")):
                 code = line.startswith(("from", "v"))
                 put(img, (20, y0 + 26 + i * 26), line, 14, TEXT if code else DIM, "m" if code else "r")
             return
@@ -698,7 +700,7 @@ class Data(App):
         hz = max(self.ui.store.rate(p) for p in panels)
         put(img, (0, 21), app, 17, kind="b")
         idle = time.monotonic() - max(p["times"][-1] for p in panels)
-        put(img, (w, 21), f"{hz:.0f} Hz" if hz else f"{idle:.0f} 秒前" if idle < 100 else "已停止更新", 12, DIM, anchor="rs")
+        put(img, (w, 21), f"{hz:.0f} Hz" if hz else tr("{:.0f} 秒前", idle) if idle < 100 else tr("已停止更新"), 12, DIM, anchor="rs")
 
     @staticmethod
     def _values(img, w, vals):
@@ -731,7 +733,7 @@ class Data(App):
             pts = list(p["data"])
         tile = Image.new("RGB", (w - 16, h - 34), CARD)
         step = track(tile, (0, 0, *tile.size), pts)
-        self._title(img, w, h, p["key"], f"{nice(pts[-1][0])}, {nice(pts[-1][1])}   每格 {nice(step)}")
+        self._title(img, w, h, p["key"], tr("{}, {}   每格 {}", nice(pts[-1][0]), nice(pts[-1][1]), nice(step)))
         img.paste(tile, (8, 26))
 
     def _bars(self, img, w, h, p):
@@ -752,7 +754,7 @@ class Data(App):
     def _image(self, img, w, h, p):
         iw, ih, c, raw, boxes = p["data"]
         fps = self.ui.store.rate(p)
-        self._title(img, w, h, p["key"], f"{iw}x{ih}" + (f"  {fps:.0f} 帧/秒" if fps else ""))
+        self._title(img, w, h, p["key"], f"{iw}x{ih}" + (tr("  {:.0f} 帧/秒", fps) if fps else ""))
         k = min(1.0, w / iw)
         pic = Image.frombytes("L" if c == 1 else "RGB", (iw, ih), raw).convert("RGB")
         if k < 1:
@@ -810,9 +812,9 @@ class Track(App):
 
     def frame(self, img):
         super().frame(img)
-        pill(img, (384, 8, 470, 36), "重新开始", CARD2, BLUE, 13)
+        pill(img, (384, 8, 470, 36), tr("重新开始"), CARD2, BLUE, 13)
         card(img, (308, 48, 466, 302), 16)
-        for y, name in ((76, "离起点"), (134, "一共走了"), (192, "高度"), (240, "误差大约")):
+        for y, name in ((76, tr("离起点")), (134, tr("一共走了")), (192, tr("高度")), (240, tr("误差大约"))):
             put(img, (322, y), name, 12, DIM)
 
     def nav(self):
@@ -825,7 +827,7 @@ class Track(App):
         o = self.ui.imu.watch_odom()
         pts = [(p[0], p[1]) for p in o.track()]
         step = track(img, self.MAP, pts, GREEN if o.still else BLUE)
-        put(img, (26, 292), f"一格 {step * 100:.0f} 厘米" if step < 1 else f"一格 {step:.0f} 米", 11, DIM)
+        put(img, (26, 292), tr("一格 {:.0f} 厘米", step * 100) if step < 1 else tr("一格 {:.0f} 米", step), 11, DIM)
 
     def _sum(self, img):
         s, fault = self.ui.imu.odom.snapshot(), self.ui.imu.fault()
@@ -833,9 +835,10 @@ class Track(App):
         for y, v in ((102, s["from_start_m"]), (160, s["distance_m"]), (216, s["position_m"][2])):
             put(img, (322, y), size(v), 22, kind="n")
         put(img, (322, 262), "± " + size(s["error_m"]), 17, AMBER if s["error_m"] > 0.3 else TEXT, "n")
-        say = "没有数据" if fault else {"等待静止": "先放稳一下", "静止": "停稳了，已修正"}.get(s["state"]) or \
-            ("动得太久，停一下" if s["moving_seconds"] > 5 else "移动中")
-        put(img, (322, 288), say, 13, GREEN if s["state"] == "静止" and not fault else AMBER, "b")
+        state = lang.source(s["state"])
+        say = tr("没有数据") if fault else {"等待静止": tr("先放稳一下"), "静止": tr("停稳了，已修正")}.get(state) or \
+            (tr("动得太久，停一下") if s["moving_seconds"] > 5 else tr("移动中"))
+        put(img, (322, 288), say, 13, GREEN if state == "静止" and not fault else AMBER, "b")
 
 
 # ---------------------------------------------------------------- 设置
@@ -846,14 +849,19 @@ class Settings(App):
     def rows(self):
         """分组的列表：(图标, 名字, 右边的值, 点了做什么)；值是 True/False 时画成开关。"""
         u = self.ui
-        ip = "、".join(v for k, v in u.stats["ip"].items() if k.startswith(("wlan", "eth"))) or "没有连接"
-        names = lambda k: "、".join(d["name"].split(": ")[0] for d in u.devices[k]) or "没有接"
-        return [[("AI", "本地大模型", (u.brain or {}).get("name", "没有"), u.on_pick)],
-                [("旋转", "画面倒过来", config.FLIP, lambda: u.on_do("screen.rotate", {"degrees": 0 if config.FLIP else 180})),
-                 ("触摸", "重新校准触摸", "", u.reset_touch)],
-                [("相机", "相机", names("cameras"), None), ("语音", "麦克风", names("mics"), None), ("扬声器", "扬声器", names("speakers"), None),
-                 ("姿态", "IMU", "没有接" if not u.imu.source else u.imu.fault() or "正常", None)],
-                [("网络", "网络", ip, None), ("设置", "版本", f"aios {__version__}", None)]]
+        ip = tr("、").join(v for k, v in u.stats["ip"].items() if k.startswith(("wlan", "eth"))) or tr("没有连接")
+        names = lambda k: tr("、").join(d["name"].split(": ")[0] for d in u.devices[k]) or tr("没有接")
+        return [[("AI", tr("本地大模型"), (u.brain or {}).get("name", tr("没有")), u.on_pick)],
+                [("旋转", tr("画面倒过来"), config.FLIP, lambda: u.on_do("screen.rotate", {"degrees": 0 if config.FLIP else 180})),
+                 ("触摸", tr("重新校准触摸"), "", u.reset_touch),
+                 ("语言", "Language / 语言", lang.LANGS[lang.now()], self._language)],
+                [("相机", tr("相机"), names("cameras"), None), ("语音", tr("麦克风"), names("mics"), None), ("扬声器", tr("扬声器"), names("speakers"), None),
+                 ("姿态", "IMU", tr("没有接") if not u.imu.source else u.imu.fault() or tr("正常"), None)],
+                [("网络", tr("网络"), ip, None), ("设置", tr("版本"), f"aios {__version__}", None)]]
+
+    def _language(self):
+        """一共两种，点一下就换成另一种。"""
+        self.ui.on_do("screen.language", {"lang": next(k for k in lang.LANGS if k != lang.now())})
 
     def spots(self):
         y, out = 6, []
@@ -910,7 +918,7 @@ class Agent(App):
     def line(self):
         """对 AI 工具说的那一句。"""
         ip = [a for k, a in sorted(self.ui.stats["ip"].items(), key=lambda q: not q[0].startswith(("wlan", "eth"))) if not k.startswith("docker")]
-        return f"运行 ssh root@{ip[0] if ip else '板子的地址'} aios connect，照它说的做"
+        return tr("运行 ssh root@{} aios connect，照它说的做", ip[0] if ip else tr('板子的地址'))
 
     def state(self):
         self.seen = self.ui.agents.list() if self.ui.agents else []
@@ -920,16 +928,16 @@ class Agent(App):
         super().frame(img)
         if self.seen:
             card(img, (14, 254, W - 14, 302), 16)
-            put(img, (28, 274), "再连一个，对它说", 11, DIM)
+            put(img, (28, 274), tr("再连一个，对它说"), 11, DIM)
             put(img, (28, 293), fit(self.line(), font(14, "b"), W - 56), 14, kind="b")
             return
         im = bubble("Agent", 64)
         img.paste(im, (round(W / 2 - im.width / 2), 48), im)
-        center(img, "对你的 AI 工具说一句", 162, 20, kind="b")
+        center(img, tr("对你的 AI 工具说一句"), 162, 20, kind="b")
         card(img, (20, 178, W - 20, 226), 18, CARD2)
         center(img, fit(self.line(), font(14, "b"), W - 56), 207, 14, (170, 200, 255), "b")
-        center(img, "Claude Code、Codex、Cursor 这类能运行命令的都行。", 252, 13, DIM)
-        center(img, "连上以后，主页会显示它在忙、在等你，还是做完了。", 272, 13, DIM)
+        center(img, tr("Claude Code、Codex、Cursor 这类能运行命令的都行。"), 252, 13, DIM)
+        center(img, tr("连上以后，主页会显示它在忙、在等你，还是做完了。"), 272, 13, DIM)
 
     def _sheet(self):
         from .homeview import COLORS, ago
@@ -940,8 +948,8 @@ class Agent(App):
             for im in (bubble(a["name"], 42), halo(42, col, int(time.monotonic() * 14) % 24 if a["state"] == "working" else None, 0.3 if a["state"] == "idle" else 1.0)):
                 img.paste(im, (48 - im.width // 2, y + 32 - im.height // 2), im)
             put(img, (84, y + 27), fit(a["name"], font(16, "b"), 210), 16, kind="b")
-            put(img, (84, y + 48), fit(a["text"] or ("可以使用板子的能力" if a["mcp"] else "只报状态"), font(13), 360), 13, DIM)
-            put(img, (W - 30, y + 27), f"{STATES[a['state']]} · {ago(a['seconds'])}", 13, col if a["state"] != "idle" else DIM, "b", anchor="rs")
+            put(img, (84, y + 48), fit(a["text"] or (tr("可以使用板子的能力") if a["mcp"] else tr("只报状态")), font(13), 360), 13, DIM)
+            put(img, (W - 30, y + 27), f"{tr(STATES[a['state']])} · {ago(a['seconds'])}", 13, col if a["state"] != "idle" else DIM, "b", anchor="rs")
         return img
 
     def regions(self):

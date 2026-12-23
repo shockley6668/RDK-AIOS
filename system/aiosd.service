@@ -1,5 +1,5 @@
 [Unit]
-Description=AIOS：AI 助手、屏幕界面和算法数据
+Description=AIOS assistant, screen and algorithm data
 Wants=aios-hwd.service
 After=aios-hwd.service network.target
 

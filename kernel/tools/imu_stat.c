@@ -70,7 +70,7 @@ static int find(struct dev *d)
 		closedir(dir);
 		return d->fd >= 0;
 	}
-	fprintf(stderr, "没有 %s\n", d->name);
+	fprintf(stderr, "%s not found\n", d->name);
 	return 0;
 }
 int main(int argc, char **argv)
@@ -111,15 +111,15 @@ int main(int argc, char **argv)
 		struct dev *x = &d[k];
 		double s = (x->last - x->first) / 1e9;
 		if (!x->was_on) put(x, "buffer/enable", "0");
-		printf("%-13s %6ld 帧 %6.1f Hz  最大间隔 %6.1f ms  超 1.5 周期 %ld 次  时间倒退 %ld  重复 %ld\n",
+		printf("%-13s %6ld frames %6.1f Hz  max gap %6.1f ms  gaps over 1.5 periods %ld  time went back %ld  duplicates %ld\n",
 		       x->name, x->n, s > 0 ? (x->n - 1) / s : 0, x->gap_max, x->late, x->back, x->dup);
-		printf("   均值");
+		printf("   mean");
 		for (int j = 0; j < 3 && x->n; j++) printf(" %8.4f", x->sum[j] / x->n);
-		printf("   标准差");
+		printf("   std");
 		for (int j = 0; j < 3 && x->n; j++)
 			printf(" %7.4f", sqrt(fmax(0, x->sum2[j] / x->n - pow(x->sum[j] / x->n, 2))));
-		printf("   模长 %.4f\n", x->n ? x->norm / x->n : 0);
+		printf("   norm %.4f\n", x->n ? x->norm / x->n : 0);
 	}
-	printf("加速度计被拉回 I2C：%.0f 次；陀螺仪丢帧：%.0f\n", num(&d[0], "csb1_recoveries") - rec, num(&d[1], "samples_lost") - lost);
+	printf("accelerometer pulled back to I2C: %.0f times; gyroscope frames lost: %.0f\n", num(&d[0], "csb1_recoveries") - rec, num(&d[1], "samples_lost") - lost);
 	return 0;
 }

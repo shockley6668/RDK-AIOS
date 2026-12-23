@@ -16,6 +16,7 @@ from collections import deque
 
 from . import config
 from .fusion import G, RAD, Mahony
+from .lang import tr
 from .odom import Odom
 
 EVENT = struct.Struct("=qqHHi")                 # input_event，触摸用
@@ -78,7 +79,7 @@ class Imu(threading.Thread):
         self.filter = Mahony()
         self.plot = deque(maxlen=self.PLOT_LEN)
         self.source = None                 # iio / sim / None
-        self.error = "IMU 还没有数据"
+        self.error = tr("IMU 还没有数据")
         self.rate = 0.0
         self.sample = None                 # (gyro dps, acc m/s²)，已转到屏幕系
         self.raw_acc = None                # 传感器系，标定用
@@ -157,12 +158,12 @@ class Imu(threading.Thread):
             if now - self._t_rate >= 1.0:
                 self.rate = self._count / (now - self._t_rate)
                 self._count, self._t_rate = 0, now
-            self.error = "IMU 数据一直不变，传感器可能没在采样" if self._same > 200 else None
+            self.error = tr("IMU 数据一直不变，传感器可能没在采样") if self._same > 200 else None
 
     def fault(self):
         """当前的问题描述；正常时为 None。"""
         if self.error is None and time.monotonic() - self._seen > 1.0:
-            return "IMU 停止输出"
+            return tr("IMU 停止输出")
         return self.error
 
     def watch_odom(self, reset=False):
@@ -225,7 +226,7 @@ class Imu(threading.Thread):
                     self._run_sim()
                 iio = find_iio()
                 if not iio:
-                    raise OSError("没有找到 BMI088（运行 aios doctor 看原因）")
+                    raise OSError(tr("没有找到 BMI088（运行 aios doctor 看原因）"))
                 self.acc_g, self.gyr_dps = read_ranges(*iio)
                 self._run_iio(*iio)
             except (OSError, ValueError) as e:
@@ -236,7 +237,7 @@ class Imu(threading.Thread):
     def _open(d):
         """打开一个 IIO 缓冲区。通道、权限和开关由 71-aios-imu.rules 设好。"""
         if config.read(d + "/buffer/enable") != "1":
-            raise OSError("IMU 的内核缓冲区没有打开，检查 /etc/udev/rules.d/71-aios-imu.rules")
+            raise OSError(tr("IMU 的内核缓冲区没有打开，检查 /etc/udev/rules.d/71-aios-imu.rules"))
         return os.open(config.sys("/dev/" + os.path.basename(d)), os.O_RDONLY | os.O_NONBLOCK)
 
     @staticmethod
@@ -256,12 +257,12 @@ class Imu(threading.Thread):
             self.temp = read_temp(acc)
             while True:
                 if not select.select([fg], [], [], 1.0)[0]:
-                    raise OSError("陀螺仪停止输出（看 dmesg | grep bmi088）")
+                    raise OSError(tr("陀螺仪停止输出（看 dmesg | grep bmi088）"))
                 accs, now = self._frames(fa), time.monotonic()
                 if accs:
                     t_acc = now
                 elif now - t_acc > 3:
-                    raise OSError("加速度计没有数据（看 dmesg | grep bmi088）")
+                    raise OSError(tr("加速度计没有数据（看 dmesg | grep bmi088）"))
                 it = merge(accs, self._frames(fg), cur)
                 while True:
                     try:

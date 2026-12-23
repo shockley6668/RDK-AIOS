@@ -14,6 +14,7 @@ import time
 
 from . import config, system
 from .caps import P, cap
+from .lang import tr
 
 OUT = config.STATE + "/out"
 PIN = P("integer", "40pin 物理引脚号", min=1, max=40)
@@ -26,11 +27,11 @@ def run(cmd, timeout=30, check=True, **kw):
         r = subprocess.run(cmd, capture_output=True, text=True, errors="replace",
                            timeout=timeout, stdin=subprocess.DEVNULL, **kw)
     except FileNotFoundError:
-        raise ValueError(f"系统里没有 {cmd[0]}") from None
+        raise ValueError(tr("系统里没有 {}", cmd[0])) from None
     except subprocess.TimeoutExpired:
-        raise ValueError(f"{cmd[0]} 超过 {timeout} 秒没有结束") from None
+        raise ValueError(tr("{} 超过 {} 秒没有结束", cmd[0], timeout)) from None
     if check and r.returncode:
-        raise ValueError(f"{cmd[0]} 失败（{r.returncode}）：{(r.stderr or r.stdout).strip()[-600:]}")
+        raise ValueError(tr("{} 失败（{}）：{}", cmd[0], r.returncode, (r.stderr or r.stdout).strip()[-600:]))
     return r.stdout
 
 
@@ -48,9 +49,9 @@ def number(text, lo, hi, what):
     try:
         v = int(text, 0)
     except ValueError:
-        raise ValueError(f"{what} 不是数字：{text}") from None
+        raise ValueError(tr("{} 不是数字：{}", what, text)) from None
     if not lo <= v <= hi:
-        raise ValueError(f"{what} 应在 {lo:#x}–{hi:#x}")
+        raise ValueError(tr("{} 应在 {:#x}–{:#x}", what, lo, hi))
     return v
 
 
@@ -58,9 +59,9 @@ def hexbytes(text, limit=256):
     try:
         b = bytes.fromhex(re.sub(r"0x|[\s,]", "", text))
     except ValueError:
-        raise ValueError("数据应为十六进制，例如 \"01 ff\"") from None
+        raise ValueError(tr("数据应为十六进制，例如 \"01 ff\"")) from None
     if not 0 < len(b) <= limit:
-        raise ValueError(f"数据长度应为 1–{limit} 字节")
+        raise ValueError(tr("数据长度应为 1–{} 字节", limit))
     return b
 
 
@@ -90,13 +91,13 @@ def system_status():
      priority=P("string", "最低级别", "warning", ["err", "warning", "notice", "info", "debug"]),
      lines=P("integer", "行数", 60, min=1, max=200), kernel=P("boolean", "只看内核日志", False))
 def system_logs(unit, priority, lines, kernel):
-    return system.logs(unit, priority, lines, kernel) or "没有符合条件的日志"
+    return system.logs(unit, priority, lines, kernel) or tr("没有符合条件的日志")
 
 
 @cap("system.reboot", "control", "重启板子")
 def system_reboot():
     run(["systemctl", "reboot"])
-    return "正在重启"
+    return tr("正在重启")
 
 
 UNIT = P("string", "systemd 服务名，例如 lightdm.service")
@@ -104,7 +105,7 @@ UNIT = P("string", "systemd 服务名，例如 lightdm.service")
 
 def unit_name(u):
     if not re.fullmatch(r"[A-Za-z0-9@._:\\][A-Za-z0-9@._:\\-]{0,80}", u):
-        raise ValueError("服务名不合法")
+        raise ValueError(tr("服务名不合法"))
     return u
 
 
@@ -112,14 +113,14 @@ def unit_name(u):
 def service_status(unit):
     if unit:
         return run(["systemctl", "status", "--no-pager", "-n", "15", "--", unit_name(unit)], check=False)
-    return run(["systemctl", "list-units", "--failed", "--no-pager", "--plain", "--no-legend"]) or "没有失败的服务"
+    return run(["systemctl", "list-units", "--failed", "--no-pager", "--plain", "--no-legend"]) or tr("没有失败的服务")
 
 
 @cap("service.set", "control", "启动、停止或重启服务", unit=UNIT,
      action=P("string", "动作", enum=["start", "stop", "restart"]))
 def service_set(unit, action):
     run(["systemctl", action, "--", unit_name(unit)], 60)
-    return f"{unit} 已 {action}"
+    return tr("{} 已 {}", unit, action)
 
 
 POLICY = "/sys/devices/system/cpu/cpufreq"
@@ -142,11 +143,11 @@ def cpu_freq():
      khz=P("integer", "固定频率，仅 userspace 策略可用", optional=True))
 def cpu_set(governor, khz):
     if (khz is not None) != (governor == "userspace"):
-        raise ValueError("固定频率 khz 要和 userspace 策略一起用")
+        raise ValueError(tr("固定频率 khz 要和 userspace 策略一起用"))
     for d in glob.glob(config.sys(POLICY + "/policy*")):
         freqs = config.read(d + "/scaling_available_frequencies", "").split()
         if khz and str(khz) not in freqs:
-            raise ValueError(f"可选频率：{' '.join(freqs)}")
+            raise ValueError(tr("可选频率：{}", ' '.join(freqs)))
         write(d + "/scaling_governor", governor)
         if khz:
             write(d + "/scaling_setspeed", khz)
@@ -163,7 +164,7 @@ def pin_table():
         if os.path.exists(f):
             break
     else:
-        raise ValueError("没有找到官方 Hobot.GPIO（软件包 hobot-io）")
+        raise ValueError(tr("没有找到官方 Hobot.GPIO（软件包 hobot-io）"))
     spec = importlib.util.spec_from_file_location("gpio_pin_data", f)
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
@@ -173,7 +174,7 @@ def pin_table():
         if b["board_id"] == bid:
             return {p[2]: {"gpio": p[1], "bcm": p[3], "func": p[5], "pwm": p[6], "pwm_id": p[7]}
                     for p in b["pin_info"]}
-    raise ValueError(f"官方引脚表里没有板卡 {bid:#x}")
+    raise ValueError(tr("官方引脚表里没有板卡 {:#x}", bid))
 
 
 def owner(func):
@@ -203,7 +204,7 @@ def claimed():
 def pin_info(pin):
     t = pin_table()
     if pin not in t:
-        raise ValueError(f"{pin} 脚是电源、地或不可用；可用：{sorted(t)}")
+        raise ValueError(tr("{} 脚是电源、地或不可用；可用：{}", pin, sorted(t)))
     return t[pin]
 
 
@@ -215,11 +216,11 @@ def gpio_dir(pin, claim=True):
     d = config.sys(f"{GPIO}/gpio{i['gpio']}")
     if claim and not os.path.isdir(d):
         if u := owner(i["func"]):
-            raise ValueError(f"{pin} 脚正被 {u} 使用；要当 GPIO 用，先执行 aios bus set {u.lower()} off 并重启")
+            raise ValueError(tr("{} 脚正被 {} 使用；要当 GPIO 用，先执行 aios bus set {} off 并重启", pin, u, u.lower()))
         try:
             write(config.sys(GPIO + "/export"), i["gpio"])
         except OSError as e:
-            raise ValueError(f"{pin} 脚已被内核驱动占用（{e.strerror}）") from None
+            raise ValueError(tr("{} 脚已被内核驱动占用（{}）", pin, e.strerror)) from None
         for _ in range(100):
             if os.path.exists(d + "/direction"):
                 break
@@ -258,16 +259,16 @@ def gpio_write(pin, level):
 def gpio_release(pin):
     if os.path.isdir(gpio_dir(pin, claim=False)):
         write(config.sys(GPIO + "/unexport"), pin_info(pin)["gpio"])
-    return f"{pin} 脚已释放"
+    return tr("{} 脚已释放", pin)
 
 
 def pwm_dir(pin):
     i = pin_info(pin)
     if not i["pwm"]:
-        raise ValueError(f"{pin} 脚没有硬件 PWM；可用：{[p for p, v in sorted(pin_table().items()) if v['pwm']]}")
+        raise ValueError(tr("{} 脚没有硬件 PWM；可用：{}", pin, [p for p, v in sorted(pin_table().items()) if v['pwm']]))
     chips = glob.glob(config.sys(f"/sys/devices/platform/{i['pwm']}/pwm/pwmchip*"))
     if not chips:
-        raise ValueError(f"{pin} 脚的 PWM 控制器没有启用；用 aios overlay list 找对应的 dtoverlay_pwm，启用后重启")
+        raise ValueError(tr("{} 脚的 PWM 控制器没有启用；用 aios overlay list 找对应的 dtoverlay_pwm，启用后重启", pin))
     return chips[0], i["pwm_id"]
 
 
@@ -294,7 +295,7 @@ def pwm_off(pin):
     if os.path.isdir(f"{chip}/pwm{n}"):
         write(f"{chip}/pwm{n}/enable", 0)
         write(chip + "/unexport", n)
-    return f"{pin} 脚 PWM 已关闭"
+    return tr("{} 脚 PWM 已关闭", pin)
 
 
 # ---------------------------------------------------------------- I2C / SPI / UART / CAN
@@ -311,7 +312,11 @@ def i2c_open(bus):
     try:
         return os.open(config.sys(f"/dev/i2c-{bus}"), os.O_RDWR)
     except FileNotFoundError:
-        raise ValueError(f"没有 I2C{bus}；可用：{[b['bus'] for b in i2c_list()]}") from None
+        raise ValueError(tr("没有 I2C{}；可用：{}", bus, [b['bus'] for b in i2c_list()])) from None
+
+
+class NoAnswer(ValueError):
+    """这个地址上没有设备应答。"""
 
 
 def i2c_transfer(bus, addr, out=b"", n=0):
@@ -329,7 +334,7 @@ def i2c_transfer(bus, addr, out=b"", n=0):
         try:
             fcntl.ioctl(fd, 0x0707, I2cRdwr(arr, len(msgs)))
         except OSError as e:
-            raise ValueError(f"I2C{bus} {addr:#04x} 没有应答（{e.strerror}）") from None
+            raise NoAnswer(tr("I2C{} {:#04x} 没有应答（{}）", bus, addr, e.strerror)) from None
         return bytes(r) if n else b""
     finally:
         os.close(fd)
@@ -361,28 +366,27 @@ def i2c_scan(bus):
         try:
             i2c_transfer(bus, a, n=1)
             found.append({"addr": f"0x{a:02x}", "driver": None})
-        except ValueError as e:
-            if "没有应答" not in str(e):
-                raise
+        except NoAnswer:
+            pass
     return {"bus": bus, "found": found}
 
 
 @cap("i2c.read", "read", "从寄存器读若干字节", bus=BUS, addr=ADDR, reg=P("string", "寄存器，例如 0x00"),
      length=P("integer", "字节数", 1, min=1, max=256))
 def i2c_read(bus, addr, reg, length):
-    a = number(addr, 0x03, 0x77, "地址")
-    data = i2c_transfer(bus, a, bytes([number(reg, 0, 255, "寄存器")]), length)
+    a = number(addr, 0x03, 0x77, tr("地址"))
+    data = i2c_transfer(bus, a, bytes([number(reg, 0, 255, tr("寄存器"))]), length)
     return {"addr": f"0x{a:02x}", "data": data.hex(" ")}
 
 
 @cap("i2c.write", "control", "向寄存器写数据；已绑定内核驱动的地址会拒绝", bus=BUS, addr=ADDR,
      reg=P("string", "寄存器"), data=P("string", "十六进制数据，例如 \"01 ff\""))
 def i2c_write(bus, addr, reg, data):
-    a = number(addr, 0x03, 0x77, "地址")
+    a = number(addr, 0x03, 0x77, tr("地址"))
     if drv := i2c_driver(bus, a):
-        raise ValueError(f"{a:#04x} 正由内核驱动 {drv} 管理，直接写会和它冲突")
-    i2c_transfer(bus, a, bytes([number(reg, 0, 255, "寄存器")]) + hexbytes(data))
-    return "已写入"
+        raise ValueError(tr("{:#04x} 正由内核驱动 {} 管理，直接写会和它冲突", a, drv))
+    i2c_transfer(bus, a, bytes([number(reg, 0, 255, tr("寄存器"))]) + hexbytes(data))
+    return tr("已写入")
 
 
 @cap("spi.list", "read", "SPI 控制器、设备和 spidev 节点")
@@ -398,13 +402,13 @@ def spi_list():
      mode=P("integer", "SPI 模式", 0, enum=[0, 1, 2, 3]))
 def spi_transfer(dev, data, hz, mode):
     if not re.fullmatch(r"\d+\.\d+", dev):
-        raise ValueError("设备写成 总线.片选，例如 1.0")
+        raise ValueError(tr("设备写成 总线.片选，例如 1.0"))
     b = hexbytes(data, 4096)
     tx, rx = ctypes.create_string_buffer(b, len(b)), ctypes.create_string_buffer(len(b))
     try:
         fd = os.open(config.sys("/dev/spidev" + dev), os.O_RDWR)
     except FileNotFoundError:
-        raise ValueError(f"没有 spidev{dev}；可用：{spi_list()['spidev']}") from None
+        raise ValueError(tr("没有 spidev{}；可用：{}", dev, spi_list()['spidev'])) from None
     try:
         fcntl.ioctl(fd, 0x40016B01, struct.pack("B", mode))
         fcntl.ioctl(fd, 0x40206B00, struct.pack("=QQIIHBBBBBB", ctypes.addressof(tx), ctypes.addressof(rx),
@@ -430,12 +434,12 @@ def uart_list():
      seconds=P("number", "接收时长", 1.0, min=0.05, max=30))
 def uart_exchange(port, baud, text, hex, seconds):
     if not re.fullmatch(r"/dev/tty(S|USB|ACM|AMA)\d+", port):
-        raise ValueError("端口应形如 /dev/ttyS1 或 /dev/ttyUSB0")
+        raise ValueError(tr("端口应形如 /dev/ttyS1 或 /dev/ttyUSB0"))
     if "console=" + port[5:] in config.read(config.sys("/proc/cmdline"), ""):
-        raise ValueError(f"{port} 是系统调试串口，不能占用")
+        raise ValueError(tr("{} 是系统调试串口，不能占用", port))
     speed = getattr(termios, f"B{baud}", None)
     if speed is None:
-        raise ValueError("不支持这个波特率")
+        raise ValueError(tr("不支持这个波特率"))
     data = hexbytes(hex, 4096) if hex else (text or "").replace("\\r", "\r").replace("\\n", "\n").encode()
     fd = os.open(config.sys(port), os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     try:
@@ -460,7 +464,7 @@ CANIF = P("string", "接口", "can0")
 
 def can_name(n):
     if not re.fullmatch(r"v?can\d+", n):
-        raise ValueError("接口应形如 can0")
+        raise ValueError(tr("接口应形如 can0"))
     return n
 
 
@@ -485,18 +489,18 @@ def can_socket(iface):
         s.bind((can_name(iface),))
     except OSError as e:
         s.close()
-        raise ValueError(f"{iface} 不可用（{e.strerror}），先执行 aios can up") from None
+        raise ValueError(tr("{} 不可用（{}），先执行 aios can up", iface, e.strerror)) from None
     return s
 
 
 @cap("can.send", "control", "发送一帧经典 CAN", id=P("string", "帧 ID，例如 0x123"),
      data=P("string", "0–8 字节十六进制", ""), iface=CANIF)
 def can_send(id, data, iface):
-    i = number(id, 0, 0x1FFFFFFF, "帧 ID")
+    i = number(id, 0, 0x1FFFFFFF, tr("帧 ID"))
     b = hexbytes(data, 8) if data else b""
     with can_socket(iface) as s:
         s.send(struct.pack("=IB3x8s", i | (socket.CAN_EFF_FLAG if i > 0x7FF else 0), len(b), b))
-    return "已发送"
+    return tr("已发送")
 
 
 @cap("can.listen", "read", "接收一段时间内的 CAN 帧", seconds=P("number", "时长", 2.0, min=0.1, max=30), iface=CANIF)
@@ -532,14 +536,14 @@ def edit_config(fn):
             os.fsync(f.fileno())
         shutil.copymode(p, p + ".tmp")
         os.replace(p + ".tmp", p)
-        return "已写入 /boot/config.txt（旧文件已备份），重启后生效"
-    return "没有变化"
+        return tr("已写入 /boot/config.txt（旧文件已备份），重启后生效")
+    return tr("没有变化")
 
 
 def overlay_name(n):
     n = n[:-5] if n.endswith(".dtbo") else n
     if not re.fullmatch(r"[\w-]+", n):
-        raise ValueError("overlay 名不合法")
+        raise ValueError(tr("overlay 名不合法"))
     return n
 
 
@@ -555,7 +559,7 @@ def overlay_list():
 def overlay_enable(name):
     n = overlay_name(name)
     if not os.path.exists(config.sys(f"{OVERLAYS}/{n}.dtbo")):
-        raise ValueError(f"没有 {n}.dtbo")
+        raise ValueError(tr("没有 {}.dtbo", n))
     line = "dtoverlay=" + n
     return edit_config(lambda L: L if line in [x.strip() for x in L] else L + [line])
 
@@ -591,9 +595,9 @@ def wifi_scan():
      password=P("string", "密码", optional=True))
 def wifi_connect(ssid, password):
     if ssid.startswith("-"):
-        raise ValueError("名称不合法")
+        raise ValueError(tr("名称不合法"))
     run(["nmcli", "dev", "wifi", "connect", ssid] + (["password", password] if password else []), 60)
-    return f"已连接 {ssid}"
+    return tr("已连接 {}", ssid)
 
 
 # ---------------------------------------------------------------- 相机 / 音频
@@ -612,7 +616,7 @@ def camera_list():
      width=P("integer", "宽", 1280, min=160, max=4096), height=P("integer", "高", 720, min=120, max=3072))
 def camera_snap(source, width, height):
     if source != "mipi" and not re.fullmatch(r"/dev/video\d+", source):
-        raise ValueError("source 只能是 mipi 或 /dev/videoN")
+        raise ValueError(tr("source 只能是 mipi 或 /dev/videoN"))
     out = out_file(".jpg")
     run([SYS_PY, HELPERS + "/snap.py", source, str(width), str(height), out], 30)
     return {"image": out, "bytes": os.path.getsize(out)}
@@ -628,7 +632,7 @@ ALSA = P("string", "ALSA 设备，例如 hw:0,0", "default")
 
 def alsa(d):
     if not re.fullmatch(r"[\w:,=.]+", d):
-        raise ValueError("设备名不合法")
+        raise ValueError(tr("设备名不合法"))
     return d
 
 
@@ -643,13 +647,13 @@ def audio_record(seconds, device, rate, channels):
 @cap("audio.play", "control", "播放 WAV", file=P("string", "文件路径"), device=ALSA)
 def audio_play(file, device):
     run(["aplay", "-D", alsa(device), "--", existing(file, (".wav",))], 300)
-    return "播放完成"
+    return tr("播放完成")
 
 
 def existing(path, exts):
     p = os.path.realpath(path)
     if not p.lower().endswith(exts) or not os.path.isfile(p):
-        raise ValueError(f"文件不存在，或不是 {' / '.join(exts)}：{path}")
+        raise ValueError(tr("文件不存在，或不是 {}：{}", ' / '.join(exts), path))
     return p
 
 
@@ -730,7 +734,7 @@ def infer_list():
     for name, f in samples().items():
         m = default_model(f)
         out[name] = {"model": m, "ready": bool(m and os.path.isfile(m))}
-    return out or f"没有找到官方示例 {SAMPLES}（软件包 hobot-spdev / hobot-sp-samples）"
+    return out or tr("没有找到官方示例 {}（软件包 hobot-spdev / hobot-sp-samples）", SAMPLES)
 
 
 @cap("infer.run", "read", "用 BPU 对一张图片推理，返回结果文字和标注图", task=P("string", "任务名，见 infer list"),
@@ -739,11 +743,11 @@ def infer_list():
 def infer_run(task, image, model, score):
     s = samples()
     if task not in s:
-        raise ValueError(f"没有任务 {task}；可用：{', '.join(s) or '无'}")
+        raise ValueError(tr("没有任务 {}；可用：{}", task, ', '.join(s) or tr('无')))
     if not model:
         d = default_model(s[task])
         if not d or not os.path.isfile(d):
-            raise ValueError(f"{task} 的默认模型不在本机：{d}。用 aios model list 找同类模型，再加 --model 指定")
+            raise ValueError(tr("{} 的默认模型不在本机：{}。用 aios model list 找同类模型，再加 --model 指定", task, d))
     out = out_file(".jpg")
     cmd = [SYS_PY, s[task], "--test-img", existing(image, (".jpg", ".jpeg", ".png", ".bmp"))]
     text = config.read(s[task])
@@ -752,13 +756,13 @@ def infer_run(task, image, model, score):
             if flag not in text:
                 if flag == "--img-save-path":
                     continue
-                raise ValueError(f"{task} 不支持 {flag}")
+                raise ValueError(tr("{} 不支持 {}", task, flag))
             cmd += [flag, str(v)]
     t = time.monotonic()
     log = run(cmd, 120, cwd=os.path.dirname(s[task]))
     # 官方示例每次都先打印一大段模型信息，那是 model info 的事
     text = re.sub(r"=== Model Name List ===.*?=== Scheduling Parameters ===\n[^\n]*\n(?:  [^\n]*\n)*", "", tidy(log) + "\n", flags=re.S).strip()
-    return {"result": text[-4000:] or "完成，结果画在图上", "image": out if os.path.exists(out) else None,
+    return {"result": text[-4000:] or tr("完成，结果画在图上"), "image": out if os.path.exists(out) else None,
             "seconds_including_load": round(time.monotonic() - t, 2)}
 
 
@@ -773,12 +777,12 @@ def tros_list(filter):
         pkg = f.split("/")[-3]
         if not filter or filter in pkg:
             out.setdefault(pkg, []).append(os.path.basename(f))
-    return out or "没有找到；TogetheROS 装在 /opt/tros/humble"
+    return out or tr("没有找到；TogetheROS 装在 /opt/tros/humble")
 
 
 def tros_unit(package):
     if not re.fullmatch(r"[a-z0-9_]+", package):
-        raise ValueError("包名不合法")
+        raise ValueError(tr("包名不合法"))
     return f"aios-tros-{package.replace('_', '-')}"
 
 
@@ -787,16 +791,16 @@ def tros_unit(package):
 def tros_launch(package, file, args):
     unit = tros_unit(package)
     if not re.fullmatch(r"[\w.-]+\.launch\.py", file) or not os.path.exists(config.sys(f"{TROS}/share/{package}/launch/{file}")):
-        raise ValueError("没有这个 launch 文件，见 tros list")
+        raise ValueError(tr("没有这个 launch 文件，见 tros list"))
     for a in args or []:
         if not re.fullmatch(r"\w+:=[^\n]*", a):
-            raise ValueError(f"参数应形如 key:=value：{a}")
+            raise ValueError(tr("参数应形如 key:=value：{}", a))
     run(["systemd-run", "--unit=" + unit, "--collect", "--property=WorkingDirectory=/tmp", "--setenv=HOME=/root", "/bin/bash", "-c",
          f'source {TROS}/setup.bash && exec ros2 launch "$@"', "aios", package, file, *(args or [])])
-    return f"已启动；日志：aios system logs --unit {unit}.service --priority info"
+    return tr("已启动；日志：aios system logs --unit {}.service --priority info", unit)
 
 
 @cap("tros.stop", "control", "停止由 tros launch 启动的算法", package=P("string", "包名"))
 def tros_stop(package):
     run(["systemctl", "stop", tros_unit(package) + ".service"])
-    return "已停止"
+    return tr("已停止")

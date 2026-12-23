@@ -5,6 +5,7 @@
 from PIL import ImageDraw
 
 from .draw import AMBER, BLUE, GREEN, RED, TEXT, W, bubble, disc, fit, font, glass, halo, mix, round_face
+from .lang import tr
 from .ui import Hot, center
 
 AGENTS = (0, 0, W, 114)                    # 一排 AI 工具占的地方
@@ -14,7 +15,7 @@ COLORS = {"waiting": AMBER, "working": BLUE, "error": RED, "done": GREEN, "idle"
 
 
 def ago(s):
-    return "刚刚" if s < 60 else f"{s // 60} 分钟" if s < 3600 else f"{s // 3600} 小时"
+    return tr("刚刚") if s < 60 else tr("{} 分钟", s // 60) if s < 3600 else tr("{} 小时", s // 3600)
 
 
 def rows(n):
@@ -94,14 +95,14 @@ class HomeView:
                 self.put(img, bubble(h.app, self.SMALL, *self.shift), x, y)
                 if h.app == "AI" and u.chat["busy"]:
                     self.put(img, halo(self.SMALL, BLUE, int(u.beat() * 14) % 24), x, y)
-            center(img, h.name, y + self.SMALL / 2 + 14, 12, kind="b", x=x)
+            center(img, tr(h.name), y + self.SMALL / 2 + 14, 12, kind="b", x=x)
 
     def _draw_agents(self, img, skip=None):
         found = self.agents()
         if not found:
             glass(img, HINT, 30)
-            center(img, "还没有 AI 工具连上来", 48, 15, kind="b")
-            center(img, "点这里，看看对它说哪句话", 68, 12, alpha=0.7)
+            center(img, tr("还没有 AI 工具连上来"), 48, 15, kind="b")
+            center(img, tr("点这里，看看对它说哪句话"), 68, 12, alpha=0.7)
             return
         for a, h in zip(found, self._tools(found)):
             x, y, col = (h.box[0] + h.box[2]) / 2, (h.box[1] + h.box[3]) / 2, COLORS[a["state"]]
@@ -115,7 +116,7 @@ class HomeView:
                     self.badge(img, x + 24, y + 24, a["state"])
             more = f" +{len(found) - 4}" if len(found) > 4 and h.box[2] > 400 else ""
             center(img, fit(a["name"], font(12, "b"), 104) + more, 95, 12, kind="b", x=x)
-            line = {"working": a["text"] or "在忙", "waiting": a["text"] or "在等你", "done": f"做完了 · {ago(a['seconds'])}", "error": a["text"] or "出错了", "idle": a["text"] or "已连接"}[a["state"]]
+            line = {"working": a["text"] or tr("在忙"), "waiting": a["text"] or tr("在等你"), "done": tr("做完了 · {}", ago(a['seconds'])), "error": a["text"] or tr("出错了"), "idle": a["text"] or tr("已连接")}[a["state"]]
             center(img, fit(line, font(11, "b"), 110), 110, 11, mix(col, TEXT, 0.5), "b", x, 0.65 if a["state"] == "idle" else 1.0)
 
     @staticmethod

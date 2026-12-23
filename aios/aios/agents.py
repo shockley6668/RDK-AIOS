@@ -8,6 +8,8 @@ import threading
 import time
 from contextlib import contextmanager
 
+from .lang import tr
+
 NAMES = {"claude-code": "Claude Code", "claude-ai": "Claude", "codex": "Codex", "codex-mcp-client": "Codex", "cursor": "Cursor", "cursor-vscode": "Cursor",
          "gemini-cli": "Gemini CLI", "gemini-cli-mcp-client": "Gemini CLI", "visual-studio-code": "VS Code", "windsurf": "Windsurf", "cline": "Cline"}
 STATES = {"waiting": "等你", "working": "在忙", "error": "出错了", "done": "做完了", "idle": "已连接"}      # 也是显示的先后
@@ -22,7 +24,7 @@ def clean(text, n):
 
 def title(name):
     n = clean(name, 24)
-    return NAMES.get(n.lower().replace(" ", "-"), n) or "AI 工具"
+    return NAMES.get(n.lower().replace(" ", "-"), n) or tr("AI 工具")
 
 
 class Agents:
@@ -38,7 +40,7 @@ class Agents:
                 key = twin[0]
             else:
                 if len(self.items) >= MOST:
-                    raise ValueError("连着的 AI 工具太多了")
+                    raise ValueError(tr("连着的 AI 工具太多了"))
                 old = self.items.pop(twin[0]) if twin else {}
                 self.items[key] = {"name": name, "state": "idle", "text": "", "since": t, "seen": t, "doing": [], "asking": 0, **old, "mcp": mcp}
         self.items[key]["seen"] = t
@@ -49,7 +51,7 @@ class Agents:
             new = key not in self.items
             a = self._get(key, name, True)
         if new:
-            self.notice(f"{a['name']} 连上来了")
+            self.notice(tr("{} 连上来了", a['name']))
 
     def bye(self, key):
         with self.lock:
@@ -62,8 +64,8 @@ class Agents:
             a = self._get(*(who or ("cli:" + title(name).lower(), name or "")), bool(who))
             a["state"], a["text"], a["since"] = state, clean(text, 80), time.monotonic()
         if state != "working":
-            self.notice(f"{a['name']} {STATES[state]}" + (f"：{a['text']}" if a["text"] else ""))
-        return f"屏上已显示：{a['name']} {STATES[state]}"
+            self.notice(tr("{} {}", a["name"], tr(STATES[state])) + (tr("：{}", a["text"]) if a["text"] else ""))
+        return tr("屏上已显示：{}", tr("{} {}", a["name"], tr(STATES[state])))
 
     @contextmanager
     def doing(self, who, what):
@@ -107,11 +109,11 @@ class Agents:
             for k, a in self.items.items():
                 state, text, since = a["state"], a["text"], a["since"]
                 if a["asking"]:
-                    state, text, since = "waiting", "等你批准一个操作", a["doing"][-1][1] if a["doing"] else t
+                    state, text, since = "waiting", tr("等你批准一个操作"), a["doing"][-1][1] if a["doing"] else t
                 elif a["doing"]:
-                    state, text = "working", text if state == "working" and text else "正在用 " + a["doing"][-1][0]
+                    state, text = "working", text if state == "working" and text else tr("正在用 {}", a["doing"][-1][0])
                 elif state == "working" and t - since > QUIET:
-                    state, text = "idle", "有一阵没消息了"
+                    state, text = "idle", tr("有一阵没消息了")
                 count[a["name"]] = n = count.get(a["name"], 0) + 1
                 out.append({"id": k, "name": a["name"] + (f" {n}" if n > 1 else ""), "state": state, "text": text, "seconds": round(t - since), "mcp": a["mcp"]})
         return sorted(out, key=lambda a: list(STATES).index(a["state"]))
@@ -144,4 +146,4 @@ def guide(user, host, port=22):
     import json
     at = f"{user}@{host}" if port == 22 else f"-p {port} {user}@{host}"
     args = ["-T", "-o", "BatchMode=yes", *at.split(), "aios", "mcp"]
-    return GUIDE.format(at=at, json=json.dumps({"mcpServers": {"rdk": {"command": "ssh", "args": args}}}))
+    return tr(GUIDE).format(at=at, json=json.dumps({"mcpServers": {"rdk": {"command": "ssh", "args": args}}}))

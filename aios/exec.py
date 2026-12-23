@@ -19,17 +19,16 @@ def main():
                              stderr=subprocess.STDOUT, start_new_session=True,
                              cwd=os.environ.get("HOME", "/"))
         try:
-            code, note = p.wait(TIMEOUT), ""
+            code, late = p.wait(TIMEOUT), False
         except subprocess.TimeoutExpired:
             os.killpg(p.pid, signal.SIGKILL)
-            code, note = p.wait(), f"超过 {TIMEOUT} 秒，已终止"
+            code, late = p.wait(), True
         size = out.seek(0, os.SEEK_END)
         out.seek(max(0, size - LIMIT))
         text = out.read().decode(errors="replace")
-    if size > LIMIT:
-        note += f" 输出共 {size} 字节，只保留最后 {LIMIT} 字节"
-    json.dump({"exit_code": code, "output": text, "note": note.strip()}, sys.stdout,
-              ensure_ascii=False)
+    # 说明文字由 aiosd 按界面语言写，这里只给数：超时了没有、输出一共多长、最多留多长
+    json.dump({"exit_code": code, "output": text, "timeout": TIMEOUT if late else 0, "size": size, "limit": LIMIT},
+              sys.stdout, ensure_ascii=False)
 
 
 if __name__ == "__main__":

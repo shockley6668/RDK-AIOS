@@ -7,6 +7,7 @@ import subprocess
 import time
 
 from . import config
+from .lang import tr
 
 
 class CpuMeter:
@@ -77,9 +78,9 @@ def status(meter):
 
 def logs(unit=None, priority="warning", lines=60, kernel=False):
     if unit and not re.fullmatch(r"[A-Za-z0-9@._:\\-]{1,80}", unit):
-        raise ValueError("服务名不合法")
+        raise ValueError(tr("服务名不合法"))
     if priority not in ("err", "warning", "notice", "info", "debug"):
-        raise ValueError("级别不合法")
+        raise ValueError(tr("级别不合法"))
     cmd = ["journalctl", "--no-pager", "-o", "short-iso", "-b",
            "-p", priority, "-n", str(max(1, min(200, int(lines))))]
     if kernel:

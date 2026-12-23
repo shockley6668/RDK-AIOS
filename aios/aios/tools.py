@@ -11,14 +11,16 @@ import socket
 import threading
 import time
 
-from . import config, hw, live, rpc  # noqa: F401  hw、live 注册能力
+from . import config, hw, lang, live, rpc  # noqa: F401  hw、live 注册能力
 from .agents import Agents
 from .caps import CAPS, P, cap, describe, signature, validate
+from .lang import tr
 from .rules import Rules, parse_actions
 from .ui import Modal
 
 log = logging.getLogger("aios.tools")
 APPROVE_SECONDS = 120
+DENIED = "没有得到批准，未执行。不要换个写法重试，先问用户想怎么做。"
 
 
 # ---- 由 aiosd 自己执行的能力，实现见 Tools.t_* ----
@@ -32,6 +34,8 @@ APPROVE_SECONDS = 120
      question=P("string", "问题"), options=P("array", "选项，每个 12 字以内"))
 @cap("screen.rotate", "control", "把屏幕画面和触摸一起转到正着（0）或倒着（180），马上生效并记住", where="app",
      degrees=P("integer", "角度", enum=[0, 180]))
+@cap("screen.language", "control", "切换界面语言：en 英文，zh 中文；屏幕、命令行和 AI 工具看到的说明一起换，马上生效并记住", where="app",
+     lang=P("string", "语言", enum=[*lang.LANGS]))
 @cap("agent.report", "read", "说一声你（AI 工具）现在怎么样，会显示在板子的屏幕上：开始干活、要等人、做完、出错时各报一次", where="app",
      state=P("string", "状态", enum=["working", "waiting", "done", "error"]), text=P("string", "一句话，20 字以内", optional=True),
      name=P("string", "你的名字，例如 Claude Code；走 MCP 时不用填", optional=True))
@@ -58,7 +62,7 @@ class Approvals:
 
     def request(self, command, reason):
         with self.agents.asking() as name:
-            return self._request(command, f"（{name}）{reason}" if name else reason)
+            return self._request(command, tr("（{}）{}", name, reason) if name else reason)
 
     def _request(self, command, reason):
         m = Modal.approve(command, reason, APPROVE_SECONDS)
@@ -66,11 +70,11 @@ class Approvals:
             n, self.next = self.next, self.next + 1
             self.items[n] = m
         self.ui.open(m)
-        log.info("等待批准 #%d：%s", n, command)
+        log.info(tr("等待批准 #%d：%s"), n, command)
         try:
             m.done.wait(APPROVE_SECONDS)
             m.done.set()
-            log.info("#%d %s", n, "已批准" if m.result is True else "未批准")
+            log.info("#%d %s", n, tr("已批准") if m.result is True else tr("未批准"))
             return m.result is True
         finally:
             with self.lock:
@@ -87,7 +91,7 @@ class Approvals:
         with self.lock:
             m = self.items.get(n)
             if m is None or m.done.is_set():
-                raise ValueError(f"#{n} 不存在或已经处理过")
+                raise ValueError(tr("#{} 不存在或已经处理过", n))
             m.result = ok is True
             m.done.set()
 
@@ -105,20 +109,20 @@ class Tools:
         """执行一项能力。ai=True 时控制类能力要先经人批准。失败抛 ValueError / Remote。"""
         c = CAPS.get(name)
         if c is None or (ai and c["risk"] == "human") or (not ai and c["where"] == "ai"):
-            raise ValueError(f"没有这个能力：{name}")
+            raise ValueError(tr("没有这个能力：{}", name))
         args = validate(c, args)
         if name == "shell.run" and not (args["command"].strip() and all(
                 ch.isprintable() or ch == "\n" for ch in args["command"])):
-            raise ValueError("命令为空，或含有不可见字符")   # 否则看到的和执行的可能不一样
+            raise ValueError(tr("命令为空，或含有不可见字符"))   # 否则看到的和执行的可能不一样
         if name == "rule.add":             # 先检查再请人批准，别让人批准一条加不进去的规则
             parse_actions(args["then"] + (args["otherwise"] or []))
         group = name.split(".")[0]
         if ai and c["risk"] == "control" and (group == "shell" or group not in config.ALLOW):
             shown = args["command"] if name == "shell.run" else describe(c, args)
             if not all(ch.isprintable() or ch == "\n" for ch in shown):
-                raise ValueError("参数里有不可见字符")
+                raise ValueError(tr("参数里有不可见字符"))
             if not self.approvals.request(shown, reason):
-                return "没有得到批准，未执行。不要换个写法重试，先问用户想怎么做。"
+                return tr(DENIED)
         if c["where"] == "hw":
             r = rpc.call(config.HW_SOCK, "do", 600, name=name, args=args)
         else:
@@ -136,28 +140,28 @@ class Tools:
             head = {"app": "aios", "t": "image", "k": name, "w": img.width, "h": img.height, "c": 3, "boxes": []}
             self.store.handle(json.dumps(head).encode() + b"\n" + img.tobytes())
         except (OSError, ValueError) as e:
-            log.warning("图片显示失败：%s", e)
+            log.warning(tr("图片显示失败：%s"), e)
 
     def t_imu_read(self):
         return self.imu.snapshot()
 
     def t_imu_odom(self, reset):
         if not self.imu.source or self.imu.fault():
-            raise ValueError(self.imu.fault() or "没有接 IMU")
+            raise ValueError(self.imu.fault() or tr("没有接 IMU"))
         return self.imu.watch_odom(reset).snapshot()
 
     def t_algo_read(self, name):
-        return self.store.summary(name) or "数据页现在没有数据"
+        return self.store.summary(name) or tr("数据页现在没有数据")
 
     def t_screen_message(self, text):
         self.ui.show_message(text[:300])
-        return "已显示" if self.ui.fb else "没有接屏幕"
+        return tr("已显示") if self.ui.fb else tr("没有接屏幕")
 
     def t_agent_report(self, state, text, name):
         return self.agents.report(state, text, name)
 
     def t_agent_list(self):
-        return self.agents.list() or "还没有 AI 工具连着，连法：aios connect"
+        return self.agents.list() or tr("还没有 AI 工具连着，连法：aios connect")
 
     def t_screen_shot(self):
         path = os.path.dirname(config.SOCK) + "/screen.png"
@@ -167,29 +171,33 @@ class Tools:
     def t_screen_rotate(self, degrees):
         self.ui.rotate(degrees == 180)
         self.imu.rotate(degrees == 180)
-        return f"画面已转到 {degrees} 度，触摸跟着转，不用重新校准"
+        return tr("画面已转到 {} 度，触摸跟着转，不用重新校准", degrees)
+
+    def t_screen_language(self, lang):
+        self.ui.speak(lang)
+        return tr("界面语言已换成中文")      # 这时已经是新语言了，英文对照写的是换成了英文
 
     def t_screen_ask(self, question, options):
         if not 2 <= len(options) <= 4 or len(set(options)) != len(options):
-            raise ValueError("需要 2 到 4 个互不相同的选项")
+            raise ValueError(tr("需要 2 到 4 个互不相同的选项"))
         if not self.ui.touchable():
-            raise ValueError("没有触摸屏，直接在回答里问用户")
-        m = Modal.choose(question[:120], [o[:16] for o in options], 60)
+            raise ValueError(tr("没有触摸屏，直接在回答里问用户"))
+        m = Modal.choose(question[:120], [o[:32] for o in options], 60)
         self.ui.open(m)
         m.done.wait(60)
         m.done.set()
         self.ui.poke()
-        return f"用户选择了：{m.result}" if m.result else "没有人回答（超时）"
+        return tr("用户选择了：{}", m.result) if m.result else tr("没有人回答（超时）")
 
     def t_rule_add(self, label, then, otherwise, min_count, cooldown):
-        return "已添加：" + self.rules.add(label, then, otherwise, min_count, cooldown)
+        return tr("已添加：") + self.rules.add(label, then, otherwise, min_count, cooldown)
 
     def t_rule_list(self):
-        return self.rules.list() or "还没有规则"
+        return self.rules.list() or tr("还没有规则")
 
     def t_rule_remove(self, id):
         self.rules.remove(id)
-        return "已删除"
+        return tr("已删除")
 
     def t_shell_run(self, command):
         """交给 aios-exec（另一个无特权用户、独立沙箱）执行。"""
@@ -200,7 +208,10 @@ class Tools:
             buf = b""
             while chunk := s.recv(65536):
                 buf += chunk
-        return json.loads(buf)
+        r = json.loads(buf)
+        note = [tr("超过 {} 秒，已终止", r["timeout"])] if r["timeout"] else []
+        note += [tr("输出共 {} 字节，只保留最后 {} 字节", r["size"], r["limit"])] if r["size"] > r["limit"] else []
+        return {"exit_code": r["exit_code"], "output": r["output"], "note": " ".join(note)}
 
 
 def visible():
@@ -212,14 +223,14 @@ def claude_tool():
     mine = [c for c in visible() if not c["name"].startswith("agent.")]        # 那几个是给外面连进来的工具用的
     return {
         "name": "rdk", "strict": True,
-        "description": "调用板子上的一项能力。args 是 JSON 对象字符串，参数名见下；没有参数就传 \"{}\"。"
-                       "标了 [需批准] 的会先请人批准，reason 要写清楚为什么。带 ? 的参数可省略。\n"
+        "description": tr("调用板子上的一项能力。args 是 JSON 对象字符串，参数名见下；没有参数就传 \"{}\"。"
+                       "标了 [需批准] 的会先请人批准，reason 要写清楚为什么。带 ? 的参数可省略。\n")
                        + "\n".join(signature(c) for c in mine),
         "input_schema": {
             "type": "object", "additionalProperties": False, "required": ["name", "args", "reason"],
             "properties": {"name": {"type": "string", "enum": [c["name"] for c in mine]},
-                           "args": {"type": "string", "description": "JSON 对象，例如 {\"pin\": 11, \"level\": 1}"},
-                           "reason": {"type": "string", "description": "给批准的人看的理由，60 字以内；只读能力传空字符串"}}}}
+                           "args": {"type": "string", "description": tr("JSON 对象，例如 {\"pin\": 11, \"level\": 1}")},
+                           "reason": {"type": "string", "description": tr("给批准的人看的理由，60 字以内；只读能力传空字符串")}}}}
 
 
 def run_for_ai(tools, block_input):

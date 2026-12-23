@@ -1,5 +1,5 @@
 [Unit]
-Description=AIOS 执行一条已批准的命令
+Description=AIOS run one approved command
 CollectMode=inactive-or-failed
 
 [Service]

@@ -6,6 +6,8 @@ import socket
 import socketserver
 import struct
 
+from .lang import tr
+
 log = logging.getLogger("aios.rpc")
 
 
@@ -20,7 +22,7 @@ def call(path, method, timeout=1800, **params):
         s.sendall(json.dumps({"method": method, "params": params}).encode() + b"\n")
         line = s.makefile("rb").readline()
     if not line:
-        raise Remote("守护进程中断了连接，看 journalctl -u aiosd -u aios-hwd")
+        raise Remote(tr("守护进程中断了连接，看 journalctl -u aiosd -u aios-hwd"))
     r = json.loads(line)
     if not r["ok"]:
         raise Remote(r["error"])
@@ -36,13 +38,13 @@ class Handler(socketserver.StreamRequestHandler):
                 req = json.loads(line)
                 fn = self.server.methods.get(req.get("method"))
                 if fn is None:
-                    raise ValueError("未知方法")
+                    raise ValueError(tr("未知方法"))
                 out = {"ok": True, "result": fn(self.uid, **req.get("params", {}))}
             except Remote as e:
                 out = {"ok": False, "error": str(e)}
             except (ValueError, TypeError, KeyError, AttributeError, OSError) as e:
                 if not isinstance(e, ValueError):
-                    log.exception("请求失败")
+                    log.exception(tr("请求失败"))
                 out = {"ok": False, "error": str(e) or type(e).__name__}
             try:
                 self.wfile.write(json.dumps(out, ensure_ascii=False).encode() + b"\n")

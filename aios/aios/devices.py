@@ -4,6 +4,7 @@ import os
 import re
 
 from . import config
+from .lang import tr
 
 
 def cameras():
@@ -11,7 +12,7 @@ def cameras():
     out = []
     for d in glob.glob(config.sys("/sys/class/video4linux/video*")):
         if config.read(d + "/index") == "0" and "/usb" in os.path.realpath(d + "/device"):
-            out.append({"dev": "/dev/" + os.path.basename(d), "name": config.read(d + "/name", "USB 相机")})
+            out.append({"dev": "/dev/" + os.path.basename(d), "name": config.read(d + "/name", tr("USB 相机"))})
     return sorted(out, key=lambda c: int(re.sub(r"\D", "", c["dev"])))
 
 

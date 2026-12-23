@@ -1,5 +1,5 @@
 [Unit]
-Description=AIOS 硬件能力（只执行注册表里的外设与推理操作）
+Description=AIOS hardware service (registered peripheral and inference operations only)
 After=local-fs.target
 
 [Service]

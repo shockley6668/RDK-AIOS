@@ -14,9 +14,10 @@ from math import cos, exp, pi, radians, sin, sqrt
 
 from PIL import Image, ImageChops, ImageFilter
 
-from . import config, system
+from . import config, lang, system
 from .draw import (AMBER, BG, BLUE, CARD, CARD2, DIM, GREEN, H, RED, TEXT, W, YELLOW, bar, card, disc, face, fit, font, glass,
                    bubble, horizon, orb, round_face, picture, put, ring, stamp, wallpaper, window_mask, wrap)
+from .lang import tr
 from .screen import Drm, Touch, touch_map, touch_match
 
 log = logging.getLogger("aios.ui")
@@ -39,14 +40,14 @@ class Modal:
 
     @classmethod
     def approve(cls, command, reason, timeout):
-        opts = [("拒绝", False, CARD2), ("批准", True, BLUE)]
+        opts = [(tr("拒绝"), False, CARD2), (tr("批准"), True, BLUE)]
         if len(command_lines(command)) > cls.LINES:
             opts = opts[:1]                # 屏上显示不全就不给批准按钮，只能去终端看完整的
-        return cls(True, "AI 请求执行", command, opts, timeout, reason)
+        return cls(True, tr("AI 请求执行"), command, opts, timeout, reason)
 
     @classmethod
     def choose(cls, question, options, timeout):
-        return cls(False, "AI 想问你", question, [(o, o, CARD2) for o in options], timeout)
+        return cls(False, tr("AI 想问你"), question, [(o, o, CARD2) for o in options], timeout)
 
     def buttons(self):
         n = len(self.options)
@@ -195,6 +196,11 @@ class Fly:
         return img, (min(old[0], now_box[0]), min(old[1], now_box[1]), max(old[2], now_box[2]), max(old[3], now_box[3]))
 
 
+def today():
+    t = time.localtime()
+    return time.strftime("%A, %B %-d", t) if lang.now() == "en" else time.strftime("%-m月%-d日 星期", t) + "一二三四五六日"[t.tm_wday]
+
+
 def inside(box, x, y, grow=0):
     return box[0] - grow <= x < box[2] + grow and box[1] - grow <= y < box[3] + grow
 
@@ -211,7 +217,7 @@ class UI(threading.Thread):
     def __init__(self, imu, store, meter, on_ask, fb=None, on_do=None, on_pick=None):
         super().__init__(daemon=True, name="ui")
         self.imu, self.store, self.meter, self.on_ask = imu, store, meter, on_ask
-        self.fb, self.fb_error = fb, None if fb else "没有接屏幕"
+        self.fb, self.fb_error = fb, None if fb else tr("没有接屏幕")
         self.img = Image.new("RGB", (W, H), BG)
         self.events, self.touch = queue.Queue(), None
         self.page, self.desk, self.fresh = HOME, 0, True      # desk：主页的第几屏；fresh：整页要重画
@@ -244,7 +250,7 @@ class UI(threading.Thread):
 
     def presets(self):
         see = bool(self.devices["cameras"]) or self.vision["status"] == "running"
-        return ["看到了什么？", "有几个人？", "系统健康吗？"] if see else ["系统健康吗？", "接了哪些外设？", "板子放平了吗？"]
+        return [tr("看到了什么？"), tr("有几个人？"), tr("系统健康吗？")] if see else [tr("系统健康吗？"), tr("接了哪些外设？"), tr("板子放平了吗？")]
 
     def touchable(self):
         return bool(self.fb and self.touch and self.touch.present and self.cal)
@@ -272,9 +278,9 @@ class UI(threading.Thread):
         self.events.put(("body", 0, 0, 0))
 
     def goto(self, page):
-        page = ALIAS.get(page, page)
+        page = ALIAS.get(page, lang.source(page))          # 中文名、英文名都认
         if page not in [APPS, *self.pages()]:
-            raise ValueError(f"页面只有：{'、'.join([HOME, APPS, *self.pages()[1:]])}")
+            raise ValueError(tr("页面只有：{}", tr("、").join(map(tr, [HOME, APPS, *self.pages()[1:]]))))
         self.events.put(("page", page, 0, 0))
 
     def poke(self):
@@ -318,6 +324,19 @@ class UI(threading.Thread):
             m.shown = None
         self.fresh = True
 
+    def speak(self, to):
+        """换界面语言，不用重启。画好存着的图上都有字，要全部重画。"""
+        lang.choose(to)
+        self.events.put(("lang", 0, 0, 0))
+
+    def _speak(self):
+        self.__dict__.pop("_shelves", None)
+        self.shots.clear()
+        for a in self.apps.values():
+            a._kept = None
+        self.sheets = self.lifted = self.ready = None
+        self.fresh = True
+
     def reset_touch(self):
         self.cal = self._cal_first = None
         self.poke()
@@ -347,10 +366,10 @@ class UI(threading.Thread):
         x, y = self.DOTS[1 if self._cal_first else 0]
         disc(img, x, y, 18, BLUE, 0.3)
         disc(img, x, y, 7, BLUE)
-        center(img, "触摸校准", 160, 24, kind="b")
-        center(img, f"点一下圆点的中心，第 {2 if self._cal_first else 1} 个，共 2 个", 190, 15, DIM)
+        center(img, tr("触摸校准"), 160, 24, kind="b")
+        center(img, tr("点一下圆点的中心，第 {} 个，共 2 个", 2 if self._cal_first else 1), 190, 15, DIM)
         if self._cal_bad:
-            center(img, "没有认出来，从第一个点重新开始", 222, 14, AMBER)
+            center(img, tr("没有认出来，从第一个点重新开始"), 222, 14, AMBER)
 
     # ---- 主循环 ----
     def run(self):
@@ -360,7 +379,7 @@ class UI(threading.Thread):
             except (OSError, ValueError, AttributeError) as e:
                 self.fb_error = str(e)
                 time.sleep(5)
-        log.info("屏幕已就绪")
+        log.info(tr("屏幕已就绪"))
         self.touch = Touch(self._on_touch)
         self.touch.start()
         threading.Thread(target=self._warm, daemon=True).start()
@@ -368,7 +387,7 @@ class UI(threading.Thread):
             try:
                 self.step()
             except Exception:              # 一个面板画错不能让整块屏停住
-                log.exception("绘制出错")
+                log.exception(tr("绘制出错"))
                 self.fly = self.slide = self.drag = None
                 time.sleep(0.5)
 
@@ -639,6 +658,8 @@ class UI(threading.Thread):
             self.last.pop("text", None)
         elif kind == "rotate":
             self._rotate(x)
+        elif kind == "lang":
+            self._speak()
         elif kind == "cal":
             if not self.cal:
                 self._calibrate(x, y)
@@ -841,7 +862,7 @@ class UI(threading.Thread):
         return r + ([("tilt", w["tilt"], 0.2, self._tilt)] if "tilt" in w else [])
 
     def _clock(self, img):
-        put(img, (20, 34), time.strftime("%-m月%-d日 ") + "星期" + "一二三四五六日"[time.localtime().tm_wday], 15, kind="b", alpha=0.85)
+        put(img, (20, 34), today(), 15, kind="b", alpha=0.85)
         x = put(img, (16, 108), time.strftime("%H"), 88, kind="n")
         for y in (62, 94):                 # 冒号自己画：字体里的偏低，iOS 的是居中的
             disc(img, x + 11, y, 6, TEXT)
@@ -866,7 +887,7 @@ class UI(threading.Thread):
         hot = max(s["temp"].values(), default=None)
         for i, (name, v, text, hi) in enumerate((("CPU", s["cpu"][-1], f"{s['cpu'][-1]:.0f}%", 85),
                                                  ("BPU", s["bpu"][-1] if s["bpu"] else 0, f"{s['bpu'][-1]:.0f}%" if s["bpu"] else "–", 101),
-                                                 ("内存", mem, f"{mem:.0f}%", 85), ("温度", hot or 0, f"{hot:.0f}°" if hot else "–", 80))):
+                                                 (tr("内存"), mem, f"{mem:.0f}%", 85), (tr("温度"), hot or 0, f"{hot:.0f}°" if hot else "–", 80))):
             w = (x1 - x0 - 12) / 4
             x = x0 + 6 + w * (i + 0.5)
             ring(img, x, 166, 19, 5, v / 100, RED if v > hi + 8 else YELLOW if v > hi else GREEN)
@@ -887,9 +908,9 @@ class UI(threading.Thread):
             card(img, (cx - 11, cy - 2, cx + 11, cy + 1), 1, YELLOW)
         ring(img, cx, cy, 33, 2, 0, TEXT, 0.35)
         if fault:
-            center(img, "没有数据", y0 + 98, 13, AMBER, "b", cx)
+            center(img, tr("没有数据"), y0 + 98, 13, AMBER, "b", cx)
             return
-        big, small = f"{abs(side):.1f}°", f"{('后仰' if lean >= 0 else '前倾') if stand else '前后'} {abs(lean):.0f}°"
+        big, small = f"{abs(side):.1f}°", f"{(tr('后仰') if lean >= 0 else tr('前倾')) if stand else tr('前后')} {abs(lean):.0f}°"
         w, w2 = font(17, "n").getlength(big), font(11).getlength(small)
         put(img, (cx - (w + 6 + w2) / 2, y0 + 97), big, 17, kind="n")
         put(img, (cx - (w + 6 + w2) / 2 + w + 6, y0 + 96), small, 11, DIM)
@@ -898,11 +919,11 @@ class UI(threading.Thread):
         """AI 现在的样子：(名字, 状态, 进度或 None)。"""
         v, m = self.voice["status"], self.llm
         if v not in ("stopped", "error"):
-            return "EdgeIn-Omni", {"loading": "加载中", "hearing": "在听", "thinking": "思考中", "speaking": "在说"}.get(v, "请说话"), self.voice.get("progress")
-        name = (m.get("name") if m["status"] != "stopped" else None) or (self.brain or {}).get("name", "没有模型")
+            return "EdgeIn-Omni", {"loading": tr("加载中"), "hearing": tr("在听"), "thinking": tr("思考中"), "speaking": tr("在说")}.get(v, tr("请说话")), self.voice.get("progress")
+        name = (m.get("name") if m["status"] != "stopped" else None) or (self.brain or {}).get("name", tr("没有模型"))
         if m["status"] == "loading":
-            return name, f"加载 {100 * m.get('progress', 0):.0f}%", m.get("progress", 0)
-        return name, "思考中" if self.chat["busy"] else "就绪" if m["status"] == "ready" or name == "Claude" else "点按使用", None
+            return name, tr("加载 {:.0f}%", 100 * m.get('progress', 0)), m.get("progress", 0)
+        return name, tr("思考中") if self.chat["busy"] else tr("就绪") if m["status"] == "ready" or name == "Claude" else tr("点按使用"), None
 
     def _ai_widget(self, img):
         x0, y0, x1, _ = self._widgets()["ai"]
@@ -919,33 +940,33 @@ class UI(threading.Thread):
         v, z, m = self.vision, self.zoo, self.llm
         if m["status"] == "loading":
             left = m.get("left")
-            return {"app": "AI", "icon": "AI", "title": "正在加载模型", "sub": m.get("name", ""), "bar": m.get("progress", 0),
-                    "text": f"{100 * m.get('progress', 0):.0f}%" + (f"，还要约 {left:.0f} 秒" if left else "")}
+            return {"app": "AI", "icon": "AI", "title": tr("正在加载模型"), "sub": m.get("name", ""), "bar": m.get("progress", 0),
+                    "text": f"{100 * m.get('progress', 0):.0f}%" + (tr("，还要约 {:.0f} 秒", left) if left else "")}
         if z["status"] == "downloading":
-            return {"app": "Model Zoo", "icon": "Model Zoo", "title": "正在下载", "sub": z["name"], "bar": z["progress"], "text": f"{100 * z['progress']:.0f}%"}
+            return {"app": "Model Zoo", "icon": "Model Zoo", "title": tr("正在下载"), "sub": z["name"], "bar": z["progress"], "text": f"{100 * z['progress']:.0f}%"}
         if self.chat["busy"]:
-            return {"app": "AI", "icon": "AI", "title": self.chat["note"] or "正在回答", "sub": self.chat["q"], "body": self.chat["a"]}
+            return {"app": "AI", "icon": "AI", "title": self.chat["note"] or tr("正在回答"), "sub": self.chat["q"], "body": self.chat["a"]}
         if v["status"] in ("running", "loading") and v.get("task") != "camera":
-            sub = f"{v['fps']:.0f} 帧/秒，每帧 {v['ms']:.0f} 毫秒" if v["status"] == "running" else "正在启动…"
+            sub = tr("{:.0f} 帧/秒，每帧 {:.0f} 毫秒", v['fps'], v['ms']) if v["status"] == "running" else tr("正在启动…")
             return {"app": "相机", "icon": "相机", "title": self.task_name(), "sub": sub, "count": self.found() if v["status"] == "running" else []}
         for a in self.agents.list() if self.agents else []:
             if a["state"] in ("waiting", "working") or a["state"] in ("done", "error") and a["seconds"] < 120:
-                return {"app": "Agent", "icon": "Agent", "title": a["name"], "sub": {"waiting": "在等你", "working": "在忙", "done": "做完了", "error": "出错了"}[a["state"]], "body": a["text"] or "…"}
+                return {"app": "Agent", "icon": "Agent", "title": a["name"], "sub": {"waiting": tr("在等你"), "working": tr("在忙"), "done": tr("做完了"), "error": tr("出错了")}[a["state"]], "body": a["text"] or "…"}
         ip = next((a for k, a in self.stats["ip"].items() if k.startswith(("wlan", "eth"))), None)
-        return {"app": "系统", "icon": "系统", "title": "RDK X5", "sub": "一切正常" if ip else "没有联网", "body": ip or "运行中"}
+        return {"app": "系统", "icon": "系统", "title": "RDK X5", "sub": tr("一切正常") if ip else tr("没有联网"), "body": ip or tr("运行中")}
 
     def task_name(self, task=None):
         task = task or self.vision.get("task")
-        return "画面" if task == "camera" else next((t["name"] for t in self.tasks if t["task"] == task), task or "")
+        return tr("画面") if task == "camera" else next((t["name"] for t in self.tasks if t["task"] == task), task or "")
 
     def found(self):
-        """看到了什么：[(中文名, 个数)]，多的在前；分类算法给的是 [(名字, 百分比)]。"""
-        from .apps import zh
+        """看到了什么：[(名字, 个数)]，多的在前；分类算法给的是 [(名字, 百分比)]。"""
+        from .apps import named
         f, n = self.vision.get("found", []), {}
         if f and f[0]["box"] is None:
-            return [(zh(x["label"]), f"{100 * x['score']:.0f}%") for x in f[:4]]
+            return [(named(x["label"]), f"{100 * x['score']:.0f}%") for x in f[:4]]
         for x in f:
-            n[zh(x["label"])] = n.get(zh(x["label"]), 0) + 1
+            n[named(x["label"])] = n.get(named(x["label"]), 0) + 1
         return sorted(n.items(), key=lambda c: -c[1])
 
     def _live_card(self, img):
@@ -965,7 +986,7 @@ class UI(threading.Thread):
                     break
                 x = put(img, (put(img, (x, y0 + 82), str(n), 28, kind="n") + 4, y0 + 82), name, 13, alpha=0.75) + 14
             if not a["count"]:
-                put(img, (x, y0 + 78), "还没有看到东西", 14, alpha=0.65)
+                put(img, (x, y0 + 78), tr("还没有看到东西"), 14, alpha=0.65)
         else:
             lines = wrap(a["body"].replace("\n", " "), font(20 if a["app"] == "系统" else 14, "b"), x1 - x0 - 28)
             for i, s in enumerate(lines[-2:]):
@@ -988,17 +1009,17 @@ class UI(threading.Thread):
             img.paste(m.back)
         card(img, (10, 8, W - 10, H - 8), 26, CARD)
         put(img, (24, 36), m.title, 18, AMBER if m.warn else TEXT, "b")
-        put(img, (W - 24, 35), f"{max(0, m.deadline - time.monotonic()):.0f} 秒", 14, DIM, anchor="rs")
+        put(img, (W - 24, 35), tr("{:.0f} 秒", max(0, m.deadline - time.monotonic())), 14, DIM, anchor="rs")
         if m.warn:
-            for i, line in enumerate(wrap("理由：" + (m.note or "（没有给出）"), font(13), W - 48)[:2]):
+            for i, line in enumerate(wrap(tr("理由：") + (m.note or tr("（没有给出）")), font(13), W - 48)[:2]):
                 put(img, (24, 57 + i * 17), line, 13, DIM)
             lines = command_lines(m.text)
             card(img, (20, 84, W - 20, 92 + min(len(lines), m.LINES) * 20), 12, BG)
             for i, line in enumerate(lines[:m.LINES]):
                 put(img, (30, 102 + i * 20), line, 14, kind="m")
-            tip = "不点就是拒绝；也可以在终端运行 aios approve"
+            tip = tr("不点就是拒绝；也可以在终端运行 aios approve")
             if len(m.options) == 1:
-                tip = "内容太长显示不全，请在终端运行 aios approve 查看并决定"
+                tip = tr("内容太长显示不全，请在终端运行 aios approve 查看并决定")
             put(img, (24, 249), tip, 12, DIM if len(m.options) > 1 else AMBER)
         else:
             for i, line in enumerate(wrap(m.text, font(16), W - 48)[:7]):

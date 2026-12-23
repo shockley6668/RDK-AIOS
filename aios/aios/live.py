@@ -13,6 +13,7 @@ import urllib.request
 from . import config, devices, zoo
 from .caps import P, cap
 from .hw import HELPERS, SAMPLES, SYS_PY, MODEL_EXT, default_model, existing, out_file, run, samples
+from .lang import CJK, tr
 
 VISION, VOICE, LLM = "aios-vision.service", "aios-voice.service", "aios-llm.service"
 LLM_URL = "http://127.0.0.1:18088"          # 只在本机监听
@@ -29,7 +30,7 @@ def live(name):
     except ValueError:
         return {"status": "stopped"}
     if name == "vision" and v["status"] == "running" and time.time() - v["time"] > 5:
-        v.update(status="error", error="算法没有响应，可能是相机断开或内存不足")     # 别把旧画面当成现在的
+        v.update(status="error", error=tr("算法没有响应，可能是相机断开或内存不足"))     # 别把旧画面当成现在的
     return v
 
 
@@ -60,7 +61,7 @@ def pick_mic(dev):
     if dev:
         return dev
     if not mics:
-        raise ValueError("没有找到麦克风")
+        raise ValueError(tr("没有找到麦克风"))
     return mics[0]["dev"]
 
 
@@ -69,7 +70,7 @@ def pick_speaker(dev):
     if dev:
         return dev
     if not out:
-        raise ValueError("没有找到扬声器")
+        raise ValueError(tr("没有找到扬声器"))
     return out[0]["dev"]
 
 
@@ -81,12 +82,12 @@ def device_list():
 # ---------------------------------------------------------------- 实时视觉
 @cap("vision.list", "read", "能实时运行的视觉算法，以及模型在不在本机；没有的用 zoo get 下载")
 def vision_list():
-    out = [{"task": m["id"], "name": m["name"], "kind": m["kind"], "note": m["note"], "ready": zoo.ready(m), "prompts": bool(m.get("prompts")),
+    out = [{"task": m["id"], **zoo.about(m), "ready": zoo.ready(m), "prompts": bool(m.get("prompts")),
             "size_mb": round(sum(f["size"] for f in m["files"]) / 1e6, 1)} for m in zoo.CATALOG.values()]
     for name, f in samples().items():
         m = default_model(f)
         if m and os.path.isfile(m):
-            out.append({"task": name, "name": NAMES.get(name, name), "kind": "系统自带", "note": os.path.basename(m), "ready": True,
+            out.append({"task": name, "name": tr(NAMES.get(name, name)), "kind": tr("系统自带"), "note": os.path.basename(m), "ready": True,
                         "prompts": "--prompts" in (config.read(f) or ""), "size_mb": round(os.path.getsize(m) / 1e6, 1)})
     return out
 
@@ -96,17 +97,17 @@ def sample(task, model=None):
     if task in zoo.CATALOG:
         m = zoo.CATALOG[task]
         if not zoo.ready(m):
-            raise ValueError(f"{m['name']} 还没有下载；先执行 aios zoo get {task}")
+            raise ValueError(tr("{} 还没有下载；先执行 aios zoo get {}", tr(m['name']), task))
         here, script, args = zoo.command(m, config.LIVE + "/zoo")
         if model:
             args[args.index(m["flags"][0]) + 1] = existing(model, MODEL_EXT)
         return here, script, args, (f"AIOS_TASK={task}",)
     s = samples()
     if task not in s:
-        raise ValueError(f"没有算法 {task}；用 aios vision list 看有哪些")
+        raise ValueError(tr("没有算法 {}；用 aios vision list 看有哪些", task))
     m = existing(model, MODEL_EXT) if model else default_model(s[task])
     if not m or not os.path.isfile(m):
-        raise ValueError(f"{task} 的模型不在本机：{m}")
+        raise ValueError(tr("{} 的模型不在本机：{}", task, m))
     return os.path.dirname(s[task]), s[task], ["--model-path", m], ()
 
 
@@ -121,30 +122,30 @@ def vision_start(task, source, prompts, score, model):
     if not source:
         cams = devices.cameras()
         if not cams:
-            raise ValueError("没有找到 USB 相机")
+            raise ValueError(tr("没有找到 USB 相机"))
         source = cams[0]["dev"]
     elif not re.fullmatch(r"/dev/video\d+", source):
         source = existing(source, (".mp4", ".avi", ".mkv", ".mov"))
     if not how:
         unit(VISION, config.LIVE, [SYS_PY, HELPERS + "/vision.py", "camera", source, config.LIVE])
-        return f"相机画面已打开，来源 {source}"
+        return tr("相机画面已打开，来源 {}", source)
     cwd, script, extra, env = how
     text = config.read(script) or ""
     for flags, v in (("--prompts",), prompts), (("--score-thres", "--conf-thres"), score):
         if v is not None:
             flag = next((f for f in flags if f in text), None)
             if not flag:
-                raise ValueError(f"{task} 不支持 {flags[0]}")
+                raise ValueError(tr("{} 不支持 {}", task, flags[0]))
             extra += [flag, str(v)]        # 重复的参数以后面的为准
     unit(VISION, cwd, [SYS_PY, HELPERS + "/vision.py", script, source, config.LIVE, *extra], env)
-    return f"{zoo.CATALOG[task]['name'] if task in zoo.CATALOG else NAMES.get(task, task)} 已启动，来源 {source}"
+    return tr("{} 已启动，来源 {}", tr(zoo.CATALOG[task]['name'] if task in zoo.CATALOG else NAMES.get(task, task)), source)
 
 
 @cap("vision.stop", "control", "停止实时视觉")
 def vision_stop():
     run(["systemctl", "stop", VISION], 30, check=False)
     clear("vision")
-    return "已停止"
+    return tr("已停止")
 
 
 @cap("vision.read", "read", "实时视觉此刻看到了什么：各类目标的数量和明细")
@@ -164,7 +165,7 @@ DETECT = ("yolo26", "yolo11", "ultralytics_yolo11", "ultralytics_yolov8", "ultra
 def vision_count(image):
     img = existing(image, (".jpg", ".jpeg", ".png")) if image else config.LIVE + "/vision.jpg"
     if not os.path.exists(img):
-        raise ValueError("相机没有打开；先执行 aios vision start camera，或用 --image 给一张图片")
+        raise ValueError(tr("相机没有打开；先执行 aios vision start camera，或用 --image 给一张图片"))
     for task in DETECT:
         try:
             cwd, script, extra, env = sample(task)
@@ -175,7 +176,7 @@ def vision_count(image):
         for f in json.loads(out.strip().splitlines()[-1]):
             count[f["label"]] = count.get(f["label"], 0) + 1
         return count
-    raise ValueError("本机没有目标检测的模型；用 aios zoo get yolo26 下载一个")
+    raise ValueError(tr("本机没有目标检测的模型；用 aios zoo get yolo26 下载一个"))
 
 
 # ---------------------------------------------------------------- 本地多模态大模型
@@ -184,12 +185,12 @@ def omni():
     for d in ("/opt/edgein-omni", "/root/edgein-omni"):
         if os.path.exists(d + "/edgein_omni_x5.py"):
             return d
-    raise ValueError("本机没有本地大模型 EdgeIn-Omni（找过 /opt/edgein-omni 和 /root/edgein-omni）")
+    raise ValueError(tr("本机没有本地大模型 EdgeIn-Omni（找过 /opt/edgein-omni 和 /root/edgein-omni）"))
 
 
 def omni_run(*args, timeout=300):
     if live("voice")["status"] not in ("stopped", "error"):
-        raise ValueError("语音对话正在用本地大模型，先执行 aios voice stop")
+        raise ValueError(tr("语音对话正在用本地大模型，先执行 aios voice stop"))
     llm_stop()
     log = run([SYS_PY, omni() + "/edgein_omni_x5.py", *args], timeout, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
     keep = [x for x in log.replace("\r", "\n").splitlines()
@@ -203,7 +204,7 @@ def llm_post(path, body=None, timeout=5):
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
-        raise ValueError(f"本地大模型返回 {e.code}：{e.read()[:200].decode(errors='replace')}") from None
+        raise ValueError(tr("本地大模型返回 {}：{}", e.code, e.read()[:200].decode(errors='replace'))) from None
 
 
 # 能换着用的本地模型，都能看图，图片走 BPU。排在前面的先用
@@ -252,18 +253,18 @@ def llm_up(key=None):
     if key not in MODELS or not llm_dir(key):
         key = next((k for k in MODELS if llm_dir(k)), None)
     if not key:
-        raise ValueError("本机没有本地大模型；怎么装见 README 的「本地大模型」")
+        raise ValueError(tr("本机没有本地大模型；怎么装见 README 的「本地大模型」"))
     with llm_lock:
         now = live("llm")
         if now["status"] == "ready" and now["model"] == key and llm_ready():
             return key
         if live("voice")["status"] not in ("stopped", "error"):
-            raise ValueError("语音对话正在占用内存，先结束对话")
+            raise ValueError(tr("语音对话正在占用内存，先结束对话"))
         m, d = MODELS[key], llm_dir(key)
         llm_stop()
         free = int(re.search(r"MemAvailable:\s+(\d+)", config.read("/proc/meminfo"))[1]) // 1024
         if free < m["mb"] + 200:
-            raise ValueError(f"内存不够：{m['name']} 要 {m['mb']} MB，现在只剩 {free} MB")
+            raise ValueError(tr("内存不够：{} 要 {} MB，现在只剩 {} MB", m['name'], m['mb'], free))
         vit = ",".join(f"{d}/{v}" for v in m["vit"] if os.path.isfile(f"{d}/{v}"))
         # 6 个线程最快：占满 8 个核反而会和界面抢，慢一半
         unit(LLM, d, [f"{d}/{m['bin']}", "-m", f"{d}/{m['model']}", "--mmproj", f"{d}/{m['mmproj']}", "-t", "6", "-c", "4096",
@@ -275,7 +276,7 @@ def llm_up(key=None):
             t = time.monotonic() - t0
             if n % 4 == 0 and (t > 120 or run(["systemctl", "is-active", LLM], check=False).strip() not in ("active", "activating")):
                 llm_stop()
-                raise ValueError(f"{m['name']} 没有启动起来：journalctl -u {LLM} -n 30")
+                raise ValueError(tr("{} 没有启动起来：journalctl -u {} -n 30", m['name'], LLM))
             done = max(done, llm_progress(total, t, m["seconds"]))
             save("llm", status="loading", model=key, name=m["name"], progress=round(done, 3), left=round(m["seconds"] - t) if t < m["seconds"] - 1 else None)
             n += 1
@@ -287,7 +288,7 @@ def llm_up(key=None):
 def answer_of(text, cut=False):
     """去掉小屏上没用的 Markdown 记号；没写完的，停在最后一个完整的句子。"""
     text = re.sub(r"\*\*|^#+\s*|`", "", text.strip(), flags=re.M)
-    return (re.match(r"(?s).*[。！？!?]", text) or [text])[0] if cut else text
+    return (re.match(r"(?s).*(?:[。！？!?]|\.(?=\s|$))", text) or [text])[0] if cut else text
 
 
 def llm_body(content, max_tokens, **more):
@@ -315,16 +316,16 @@ def llm_stream(messages, max_tokens, show):
                     continue
                 e = json.loads(line[6:])
                 if "error" in e:
-                    raise ValueError(f"本地大模型出错：{str(e['error'])[:200]}")
+                    raise ValueError(tr("本地大模型出错：{}", str(e['error'])[:200]))
                 for c in e.get("choices", []):
                     end = c.get("finish_reason") or end
                     if new := c["delta"].get("content"):
                         text += new
                         show(answer_of(text))
     except urllib.error.HTTPError as e:
-        raise ValueError(f"本地大模型返回 {e.code}：{e.read()[:200].decode(errors='replace')}") from None
+        raise ValueError(tr("本地大模型返回 {}：{}", e.code, e.read()[:200].decode(errors='replace'))) from None
     if not end:
-        raise ValueError("本地大模型中途停了，多半是内存不够")
+        raise ValueError(tr("本地大模型中途停了，多半是内存不够"))
     return answer_of(text, end == "length")
 
 
@@ -337,7 +338,7 @@ def llm_pick(messages, specs):
     except (LookupError, TypeError, ValueError):
         args = None
     if not isinstance(args, dict) or f["name"] not in [s["function"]["name"] for s in specs]:
-        raise ValueError("没听懂要做什么，没有执行任何操作")
+        raise ValueError(tr("没听懂要做什么，没有执行任何操作"))
     return f["name"], args
 
 
@@ -349,7 +350,7 @@ def image_part(data, kind="jpeg"):
 def llm_list():
     now = live("llm")
     return {"chosen": llm_saved(), "models": [
-        {"model": k, "name": m["name"], "note": m["note"], "memory_mb": m["mb"], "load_seconds": m["seconds"], "path": llm_dir(k),
+        {"model": k, "name": m["name"], "note": tr(m["note"]), "memory_mb": m["mb"], "load_seconds": m["seconds"], "path": llm_dir(k),
          "status": now["status"] if now.get("model") == k else "stopped"} for k, m in MODELS.items()]}
 
 
@@ -357,7 +358,7 @@ def llm_list():
      model=P("string", "qwen 和 omni 在板上运行，claude 要联网和密钥；不填就加载上次选的", optional=True, enum=[*MODELS, "claude"]))
 def llm_use(model):
     if model in MODELS and not llm_dir(model):
-        raise ValueError(f"本机没有 {MODELS[model]['name']}，找过 {'、'.join(MODELS[model]['dirs'])}")
+        raise ValueError(tr("本机没有 {}，找过 {}", MODELS[model]['name'], tr('、').join(MODELS[model]['dirs'])))
     if model != "claude":
         key = llm_up(model)
     if model:                              # 能用起来才记住
@@ -365,7 +366,7 @@ def llm_use(model):
         with open(tmp, "w") as f:
             json.dump({"model": model}, f)
         os.replace(tmp, config.STATE + "/ai.json")
-    return "以后用 Claude 回答，会联网" if model == "claude" else f"{MODELS[key]['name']} 已就绪"
+    return tr("以后用 Claude 回答，会联网") if model == "claude" else tr("{} 已就绪", MODELS[key]['name'])
 
 
 @cap("llm.ask", "read", "问本地大模型一个问题，不联网；小模型，适合简单问答，事实不一定可靠。第一次要加载，之后常驻",
@@ -378,7 +379,7 @@ def llm_ask(prompt, max_tokens):
 def llm_stop():
     run(["systemctl", "stop", LLM], 30, check=False)
     clear("llm")
-    return "已停止"
+    return tr("已停止")
 
 
 @cap("vlm.ask", "read", "让本地大模型看图回答，不联网；不给图片就看实时视觉的当前画面",
@@ -386,7 +387,7 @@ def llm_stop():
 def vlm_ask(question, image):
     img = existing(image, (".jpg", ".jpeg", ".png")) if image else config.LIVE + "/vision.jpg"
     if not os.path.exists(img):
-        raise ValueError("实时视觉没有在运行；先执行 aios vision start camera 打开相机，或用 --image 给一张图片")
+        raise ValueError(tr("实时视觉没有在运行；先执行 aios vision start camera 打开相机，或用 --image 给一张图片"))
     with open(img, "rb") as f:
         data = f.read()
     kind = "png" if img.lower().endswith(".png") else "jpeg"
@@ -409,18 +410,20 @@ def say_file(text):
      text=P("string", "要说的话，60 字以内"))
 def speech_prepare(text):
     if not 0 < len(text) <= 60 or "”" in text:
-        raise ValueError("要说的话应为 1–60 字，不含引号")
+        raise ValueError(tr("要说的话应为 1–60 字，不含引号"))
     out = say_file(text)
     if not os.path.exists(out):
         os.makedirs(SAY, exist_ok=True)
-        said = omni_run("--prompt", f"请只重复下面引号里的话，一个字都不要多说：“{text}”", "--speak", out + ".tmp", "--max-tokens", "80", "--threads", "4")
-        plain = lambda s: re.sub(r"\W", "", s)
+        # 用要说的那种语言来吩咐，和界面语言无关
+        ask = "请只重复下面引号里的话，一个字都不要多说：“{}”" if CJK.search(text) else "Repeat only the words inside the quotation marks and say nothing else: “{}”"
+        said = omni_run("--prompt", ask.format(text), "--speak", out + ".tmp", "--max-tokens", "80", "--threads", "4")
+        plain = lambda s: re.sub(r"\W", "", s).lower()
         if plain(said) != plain(text):     # 小模型偶尔会自己发挥，那就不能用
             if os.path.exists(out + ".tmp"):
                 os.unlink(out + ".tmp")
-            raise ValueError(f"合成的内容和要求不一致：{said[:80]}")
+            raise ValueError(tr("合成的内容和要求不一致：{}", said[:80]))
         os.replace(out + ".tmp", out)
-    return "已准备好"
+    return tr("已准备好")
 
 
 @cap("speech.say", "control", "用扬声器说一句话；没有预先合成过的会先合成", text=P("string", "要说的话，60 字以内"),
@@ -428,7 +431,7 @@ def speech_prepare(text):
 def speech_say(text, speaker):
     speech_prepare(text)
     run(["aplay", "-q", "-D", pick_speaker(speaker), "--", say_file(text)], 60)
-    return "说完了"
+    return tr("说完了")
 
 
 @cap("voice.start", "control", "开始本地语音对话：对着麦克风说话，大模型直接用语音回答，全程不联网",
@@ -437,19 +440,19 @@ def speech_say(text, speaker):
 def voice_start(mic, speaker):
     d = omni()
     if not os.path.exists(d + "/voice_assistant_x5.py"):
-        raise ValueError(f"{d} 里没有 voice_assistant_x5.py")
+        raise ValueError(tr("{} 里没有 voice_assistant_x5.py", d))
     mic, speaker = pick_mic(mic), pick_speaker(speaker)
     llm_stop()                             # 语音对话自己要 3GB 左右内存，放不下
     unit(VOICE, d, [SYS_PY, HELPERS + "/voice.py", d + "/voice_assistant_x5.py", config.LIVE],
          (f"EDGEIN_MIC_DEV={mic}", f"EDGEIN_SPK_DEV={speaker}", "OMP_NUM_THREADS=4"))
-    return f"正在加载，约一分钟；麦克风 {mic}，扬声器 {speaker}"
+    return tr("正在加载，约一分钟；麦克风 {}，扬声器 {}", mic, speaker)
 
 
 @cap("voice.stop", "control", "结束语音对话，释放内存")
 def voice_stop():
     run(["systemctl", "stop", VOICE], 30, check=False)
     clear("voice")
-    return "已结束"
+    return tr("已结束")
 
 
 @cap("voice.engine", "read", "本机有没有本地多模态大模型，以及它在哪")

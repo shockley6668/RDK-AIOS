@@ -10,6 +10,10 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + "/../..")
+from aios.lang import tr  # noqa: E402  只借这一个模块，用完把路径去掉，别让系统 Python 混进 aios 环境里的包
+sys.path.pop(0)
+
 script, out_dir = sys.argv[1], sys.argv[2]
 now = {"status": "loading", "reply": "", "history": []}
 
@@ -42,7 +46,7 @@ for line in p.stdout:
         reply = line.split(" | ", 3)[-1]
         put("listening", reply=reply, history=(now["history"] + [reply])[-6:])
     elif line.startswith("[error]"):
-        put("listening", reply="出错：" + line[7:].strip()[:120])
+        put("listening", reply=tr("出错：") + line[7:].strip()[:120])
 code = p.wait()
 if code not in (0, -signal.SIGTERM):
     put("error", error=" ".join(tail)[-300:])

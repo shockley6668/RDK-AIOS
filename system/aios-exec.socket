@@ -1,5 +1,5 @@
 [Unit]
-Description=AIOS 受限命令执行
+Description=AIOS sandboxed command runner
 
 [Socket]
 ListenStream=/run/aios-exec/exec.sock

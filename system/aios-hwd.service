@@ -1,0 +1,20 @@
+[Unit]
+Description=AIOS 硬件能力（只执行注册表里的外设与推理操作）
+After=local-fs.target
+
+[Service]
+# 控制 GPIO、总线、启动配置和 BPU 需要 root；能连上 socket 的只有 root 和 aios 组
+RuntimeDirectory=aios-hw
+# 重启本服务时别清掉正在跑的视觉和语音的状态
+RuntimeDirectoryPreserve=restart
+StateDirectory=aios
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/aios/venv/bin/python -c "from aios.hwd import main; main()"
+Restart=on-failure
+RestartSec=3
+ProtectKernelModules=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

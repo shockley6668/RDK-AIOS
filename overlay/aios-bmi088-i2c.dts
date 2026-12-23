@@ -1,0 +1,36 @@
+/*
+ * RDK IMU Module V2.0（BMI088），载板跳线帽在 I2C 侧（可选件），驱动是 kernel/drivers/aios_bmi088.c
+ *
+ *   SCL pin 5 = LSIO_GPIO0_10    SDA pin 3 = LSIO_GPIO0_11
+ *   加速度计中断 pin 36 = LSIO_GPIO0_2    陀螺仪中断 pin 38 = DSP_GPIO_12
+ *   加速度计片选 CSB1 pin 24 = LSIO_GPIO0_15 = SPI1_CSN1，和 3.5 寸 SPI 屏的片选是同一根线
+ *
+ * 屏幕每次传输都会把加速度计从 I2C 踢到 SPI 模式，驱动负责把它拉回来，所以 SPI1 不用关。
+ * 没接屏幕时驱动会自己发现，当普通 I2C 传感器用。
+ * i2c5 从默认的 100kHz 提到 400kHz：读数占用总线的时间短了，屏幕就少等。
+ */
+/dts-v1/;
+/plugin/;
+
+/ {
+	fragment@0 {
+		target-path = "/soc/a55_apb0/i2c@341c0000";
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+			clock-frequency = <400000>;
+
+			bmi08a@19 {
+				compatible = "aios,bmi088";
+				status = "okay";
+				scl-gpios = <&ls_gpio0_porta 10 0>;
+				sda-gpios = <&ls_gpio0_porta 11 0>;
+				csb1-gpios = <&ls_gpio0_porta 15 0>;
+				int1-gpios = <&ls_gpio0_porta 2 0>;
+				int3-gpios = <&dsp_gpio_porta 12 0>;
+				aios,csb1-shared-with = <&spi1 1>;
+			};
+		};
+	};
+};

@@ -1,0 +1,4 @@
+# 让桌面（X11/Wayland）不占用 SPI 屏和它的触摸，HDMI 桌面不受影响。
+# 必须排在 71-seat.rules 之后：去掉 master-of-seat，登录管理器才不会在这块屏上另起一个登录界面。
+SUBSYSTEM=="drm", KERNEL=="card[0-9]*", DRIVERS=="panel-mipi-dbi-spi", ENV{ID_SEAT}="seat-aios", TAG-="master-of-seat"
+SUBSYSTEM=="input", ATTRS{name}=="Goodix Capacitive TouchScreen", ENV{ID_SEAT}="seat-aios"

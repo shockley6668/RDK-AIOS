@@ -1,0 +1,32 @@
+[Unit]
+Description=AIOS 执行一条已批准的命令
+CollectMode=inactive-or-failed
+
+[Service]
+# 每条命令一个独立沙箱：无特权用户，碰不到 aios 的 socket 和密钥，所以没法替自己批准
+User=aios-cmd
+Group=aios-cmd
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+ExecStart=/opt/aios/venv/bin/python -I /opt/aios/exec.py
+RuntimeMaxSec=75
+KillMode=control-group
+StateDirectory=aios-cmd
+Environment=HOME=/var/lib/aios-cmd
+MemoryMax=512M
+TasksMax=128
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+InaccessiblePaths=-/etc/aios -/run/aios -/run/aios-hw -/run/aios-exec -/var/lib/aios

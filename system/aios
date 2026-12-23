@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /opt/aios/venv/bin/python -m aios.cli "$@"

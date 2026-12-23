@@ -1,0 +1,882 @@
+[
+ {
+  "id": "yolo26",
+  "name": "YOLO26",
+  "kind": "目标检测",
+  "note": "最新一代，80 类物体",
+  "sample": "ultralytics_yolo26",
+  "files": [
+   {
+    "path": "Ultralytics_YOLO_OE_1.2.8/yolo26n_detect_bayese_640x640_nv12.bin",
+    "size": 3937616,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": [
+   "--task",
+   "detect"
+  ]
+ },
+ {
+  "id": "yolo11",
+  "name": "YOLO11",
+  "kind": "目标检测",
+  "note": "80 类物体，又快又稳",
+  "sample": "ultralytics_yolo",
+  "files": [
+   {
+    "path": "ultralytics_YOLO/yolo11n_detect_bayese_640x640_nv12.bin",
+    "size": 3479251,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": [
+   "--task",
+   "detect"
+  ]
+ },
+ {
+  "id": "yolo12",
+  "name": "YOLO12",
+  "kind": "目标检测",
+  "note": "注意力结构",
+  "sample": "ultralytics_yolo",
+  "files": [
+   {
+    "path": "ultralytics_YOLO/yolo12n_detect_bayese_640x640_nv12.bin",
+    "size": 5248733,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": [
+   "--task",
+   "detect"
+  ]
+ },
+ {
+  "id": "yolo13",
+  "name": "YOLOv13",
+  "kind": "目标检测",
+  "note": "超图关联增强",
+  "sample": "ultralytics_yolo",
+  "files": [
+   {
+    "path": "ultralytics_YOLO/yolov13n_detect_bayese_640x640_nv12.bin",
+    "size": 9311969,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": [
+   "--task",
+   "detect"
+  ]
+ },
+ {
+  "id": "yolo10",
+  "name": "YOLOv10",
+  "kind": "目标检测",
+  "note": "不需要后处理去重",
+  "sample": "ultralytics_yolo",
+  "files": [
+   {
+    "path": "ultralytics_YOLO/yolov10n_detect_bayese_640x640_nv12.bin",
+    "size": 3414295,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": [
+   "--task",
+   "detect"
+  ]
+ },
+ {
+  "id": "yolo9",
+  "name": "YOLOv9",
+  "kind": "目标检测",
+  "note": "轻量版",
+  "sample": "ultralytics_yolo",
+  "files": [
+   {
+    "path": "ultralytics_YOLO/yolov9t_detect_bayese_640x640_nv12.bin",
+    "size": 3479261,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": [
+   "--task",
+   "detect"
+  ]
+ },
+ {
+  "id": "yolo8",
+  "name": "YOLOv8",
+  "kind": "目标检测",
+  "note": "应用最广的一代",
+  "sample": "ultralytics_yolo",
+  "files": [
+   {
+    "path": "ultralytics_YOLO/yolov8n_detect_bayese_640x640_nv12.bin",
+    "size": 3806931,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": [
+   "--task",
+   "detect"
+  ]
+ },
+ {
+  "id": "yolo5",
+  "name": "YOLOv5",
+  "kind": "目标检测",
+  "note": "经典款，体积最小",
+  "sample": "yolov5",
+  "files": [
+   {
+    "path": "yolov5n_tag_v7.0_detect_640x640_bayese_nv12.bin",
+    "size": 2430384,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "fcos",
+  "name": "FCOS",
+  "kind": "目标检测",
+  "note": "不用锚框",
+  "sample": "fcos",
+  "files": [
+   {
+    "path": "fcos_efficientnetb0_detect_512x512_bayese_nv12.bin",
+    "size": 4541651,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "yoloworld",
+  "name": "YOLO-World",
+  "kind": "目标检测",
+  "note": "用英文说要找什么",
+  "sample": "yoloworld",
+  "files": [
+   {
+    "path": "yolo_world/yolo_world.bin",
+    "size": 39394107,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": [
+   "--prompts",
+   "person,cup,bottle,phone,keyboard"
+  ],
+  "prompts": true
+ },
+ {
+  "id": "yolo26-seg",
+  "name": "YOLO26 分割",
+  "kind": "分割",
+  "note": "勾出每个物体的轮廓",
+  "sample": "ultralytics_yolo26",
+  "files": [
+   {
+    "path": "Ultralytics_YOLO_OE_1.2.8/yolo26n_seg_bayese_640x640_nv12.bin",
+    "size": 4333083,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": [
+   "--task",
+   "seg"
+  ]
+ },
+ {
+  "id": "yolo11-seg",
+  "name": "YOLO11 分割",
+  "kind": "分割",
+  "note": "勾出每个物体的轮廓",
+  "sample": "ultralytics_yolo",
+  "files": [
+   {
+    "path": "ultralytics_YOLO/yolo11n_seg_bayese_640x640_nv12.bin",
+    "size": 3808870,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": [
+   "--task",
+   "seg"
+  ]
+ },
+ {
+  "id": "yoloe",
+  "name": "YOLOE",
+  "kind": "分割",
+  "note": "4585 类，几乎什么都认",
+  "sample": "yoloe",
+  "files": [
+   {
+    "path": "yoloe/yoloe_11s_seg_pf_bayese_640x640_nv12.bin",
+    "size": 13168669,
+    "sha256": "8b997e9148a1797a3196f6230c1db2029b85ebdd69bd39ad609577723af3f8fa"
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "unet",
+  "name": "UNet",
+  "kind": "分割",
+  "note": "按像素分出 20 类",
+  "sample": "unet",
+  "files": [
+   {
+    "path": "unet/unet_resnet18_voc_512x512_nv12.bin",
+    "size": 19924806,
+    "sha256": "d082ff055532081d14326d96fb2bb8ac85a0f1edc46e868cbbbea0259bc36b5f"
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "ppliteseg",
+  "name": "PP-LiteSeg",
+  "kind": "分割",
+  "note": "街景：路、车、行人",
+  "sample": "pp_liteseg",
+  "files": [
+   {
+    "path": "pp_liteseg/pp_liteseg_stdc1_cityscapes_1024x512_nv12.bin",
+    "size": 8390567,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": [],
+  "out": "--output"
+ },
+ {
+  "id": "mobilesam",
+  "name": "MobileSAM",
+  "kind": "一切皆可分",
+  "note": "抠出画面中间的东西",
+  "sample": "mobile_sam",
+  "files": [
+   {
+    "path": "mobile_sam/mobile_sam_image_encoder_norm_512x512_allint16.bin",
+    "size": 23329879,
+    "sha256": null
+   },
+   {
+    "path": "mobile_sam/mobile_sam_decoder_512_box_default.bin",
+    "size": 6718380,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--encoder-model-path",
+   "--decoder-model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "efficientsam",
+  "name": "EfficientSAM",
+  "kind": "一切皆可分",
+  "note": "抠出画面中间的东西",
+  "sample": "efficient_sam",
+  "files": [
+   {
+    "path": "efficient_sam/efficient_sam_vitt_encoder_512x512_default_none.bin",
+    "size": 10378090,
+    "sha256": null
+   },
+   {
+    "path": "efficient_sam/efficient_sam_vitt_decoder_fixedprompt_512_default.bin",
+    "size": 5924942,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--encoder-model-path",
+   "--decoder-model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "yolo26-pose",
+  "name": "YOLO26 姿态",
+  "kind": "姿态估计",
+  "note": "17 个人体关节点",
+  "sample": "ultralytics_yolo26",
+  "files": [
+   {
+    "path": "Ultralytics_YOLO_OE_1.2.8/yolo26n_pose_bayese_640x640_nv12.bin",
+    "size": 4397054,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": [
+   "--task",
+   "pose"
+  ]
+ },
+ {
+  "id": "yolo11-pose",
+  "name": "YOLO11 姿态",
+  "kind": "姿态估计",
+  "note": "17 个人体关节点",
+  "sample": "ultralytics_yolo",
+  "files": [
+   {
+    "path": "ultralytics_YOLO/yolo11n_pose_bayese_640x640_nv12.bin",
+    "size": 3742014,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": [
+   "--task",
+   "pose"
+  ]
+ },
+ {
+  "id": "yolo26-depth",
+  "name": "YOLO26 深度",
+  "kind": "深度",
+  "note": "单个相机估计远近",
+  "sample": "yolo26_depth",
+  "files": [
+   {
+    "path": "yolo26_depth/yolo26n_depth_bayese_768x768_nv12.bin",
+    "size": 6227871,
+    "sha256": "e55091eb594e20e37e6c36a36cce42a94ad80ec651ae893a2143cd2273ed9b0b"
+   }
+  ],
+  "flags": [
+   "--model"
+  ],
+  "args": [
+   "--warmup",
+   "0"
+  ],
+  "out": "--output",
+  "image": "--input"
+ },
+ {
+  "id": "yolo26-obb",
+  "name": "YOLO26 旋转框",
+  "kind": "目标检测",
+  "note": "俯拍航拍，带角度",
+  "sample": "ultralytics_yolo26",
+  "files": [
+   {
+    "path": "Ultralytics_YOLO_OE_1.2.8/yolo26n_obb_bayese_640x640_nv12.bin",
+    "size": 3938053,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": [
+   "--task",
+   "obb"
+  ]
+ },
+ {
+  "id": "paddleocr",
+  "name": "PP-OCRv3",
+  "kind": "文字",
+  "note": "找出并读出英文和数字",
+  "sample": "paddleocr",
+  "files": [
+   {
+    "path": "en_PP-OCRv3_det_640x640_nv12.bin",
+    "size": 1378322,
+    "sha256": null
+   },
+   {
+    "path": "en_PP-OCRv3_rec_48x320_rgb.bin",
+    "size": 2820541,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--det-model-path",
+   "--rec-model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "yolo26-cls",
+  "name": "YOLO26 分类",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "ultralytics_yolo26",
+  "files": [
+   {
+    "path": "Ultralytics_YOLO_OE_1.2.8/yolo26n_cls_bayese_224x224_nv12.bin",
+    "size": 3086075,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": [
+   "--task",
+   "cls"
+  ]
+ },
+ {
+  "id": "yolo11-cls",
+  "name": "YOLO11 分类",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "ultralytics_yolo",
+  "files": [
+   {
+    "path": "ultralytics_YOLO/yolo11n_cls_bayese_640x640_nv12.bin",
+    "size": 3086486,
+    "sha256": "cccb3d1f033acb03a05a5cc281f47fde985c5975c3346cfb6b204f32589be687"
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": [
+   "--task",
+   "cls"
+  ]
+ },
+ {
+  "id": "convnext",
+  "name": "ConvNeXt",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "convnext",
+  "files": [
+   {
+    "path": "ConvNeXt_atto_224x224_nv12.bin",
+    "size": 4528777,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "edgenext",
+  "name": "EdgeNeXt",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "edgenext",
+  "files": [
+   {
+    "path": "EdgeNeXt_xx_small_224x224_nv12.bin",
+    "size": 2432783,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "efficientformer",
+  "name": "EfficientFormer",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "efficientformer",
+  "files": [
+   {
+    "path": "EfficientFormer_l1_224x224_nv12.bin",
+    "size": 14289076,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "efficientformerv2",
+  "name": "EfficientFormerV2",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "efficientformerv2",
+  "files": [
+   {
+    "path": "EfficientFormerv2_s0_224x224_nv12.bin",
+    "size": 6490713,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "efficientnet",
+  "name": "EfficientNet",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "efficientnet",
+  "files": [
+   {
+    "path": "EfficientNet_B2_224x224_nv12.bin",
+    "size": 11410146,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "efficientvit",
+  "name": "EfficientViT",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "efficientvit",
+  "files": [
+   {
+    "path": "EfficientViT_m5_224x224_nv12.bin",
+    "size": 13968819,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "fasternet",
+  "name": "FasterNet",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "fasternet",
+  "files": [
+   {
+    "path": "FasterNet_T0_224x224_nv12.bin",
+    "size": 4331947,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "fastvit",
+  "name": "FastViT",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "fastvit",
+  "files": [
+   {
+    "path": "FastViT_T8_224x224_nv12.bin",
+    "size": 4791358,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "googlenet",
+  "name": "GoogLeNet",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "googlenet",
+  "files": [
+   {
+    "path": "googlenet_224x224_nv12.bin",
+    "size": 6821909,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "hgnetv2",
+  "name": "HGNetV2",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "hgnetv2",
+  "files": [
+   {
+    "path": "hgnetv2/hgnetv2_b0_224x224_nv12.bin",
+    "size": 6100781,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "mobilenetv1",
+  "name": "MobileNetV1",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "mobilenetv1",
+  "files": [
+   {
+    "path": "mobilenetv1_224x224_nv12.bin",
+    "size": 4266024,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "mobilenetv2",
+  "name": "MobileNetV2",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "mobilenetv2",
+  "files": [
+   {
+    "path": "mobilenetv2_224x224_nv12.bin",
+    "size": 3872798,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "mobilenetv3",
+  "name": "MobileNetV3",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "mobilenetv3",
+  "files": [
+   {
+    "path": "MobileNetV3_224x224_nv12.bin",
+    "size": 6298111,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "mobilenetv4",
+  "name": "MobileNetV4",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "mobilenetv4",
+  "files": [
+   {
+    "path": "MobileNetV4_conv_small_224x224_nv12.bin",
+    "size": 4135024,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "mobileone",
+  "name": "MobileOne",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "mobileone",
+  "files": [
+   {
+    "path": "MobileOne_S0_224x224_nv12.bin",
+    "size": 2234473,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "repghost",
+  "name": "RepGhost",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "repghost",
+  "files": [
+   {
+    "path": "RepGhost_100_224x224_nv12.bin",
+    "size": 4986963,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "repvgg",
+  "name": "RepVGG",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "repvgg",
+  "files": [
+   {
+    "path": "RepVGG_A0_224x224_nv12.bin",
+    "size": 7018698,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "repvit",
+  "name": "RepViT",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "repvit",
+  "files": [
+   {
+    "path": "RepViT_m0_9_224x224_nv12.bin",
+    "size": 5773355,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "resnet",
+  "name": "ResNet18",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "resnet",
+  "files": [
+   {
+    "path": "resnet18_224x224_nv12.bin",
+    "size": 10623220,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "resnext",
+  "name": "ResNeXt50",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "resnext",
+  "files": [
+   {
+    "path": "ResNeXt50_32x4d_224x224_nv12.bin",
+    "size": 25368577,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ },
+ {
+  "id": "vargconvnet",
+  "name": "VargConvNet",
+  "kind": "图像分类",
+  "note": "认出画面主体，1000 类",
+  "sample": "vargconvnet",
+  "files": [
+   {
+    "path": "vargconvnet_224x224_nv12.bin",
+    "size": 9443285,
+    "sha256": null
+   }
+  ],
+  "flags": [
+   "--model-path"
+  ],
+  "args": []
+ }
+]

@@ -1,0 +1,79 @@
+/*
+ * 微雪 3.5inch RPi LCD (F)，走针直连 RDK X5 40pin，横屏 480x320（可选件）
+ *
+ *   LCD_CS  pin 24 = SPI1_CSN1 -> reg = <1>   （X5 的 pin 24/26 与树莓派的 CE0/CE1 编号相反）
+ *   LCD_DC  pin 15 = LSIO_GPIO0_9     LCD_RST pin 13 = LSIO_GPIO0_0
+ *   LCD_BL  pin 12 = DSP_GPIO_10      TP_INT  pin 7  = DSP_GPIO_9
+ *   TP_RST、MISO 走针没有引出，所以触摸不写 reset-gpios，屏幕必须 write-only
+ */
+/dts-v1/;
+/plugin/;
+
+/ {
+	fragment@0 {
+		target-path = "/";
+		__overlay__ {
+			aios_lcd_bl: aios-lcd-backlight {
+				compatible = "gpio-backlight";
+				gpios = <&dsp_gpio_porta 10 0>;
+				default-on;
+			};
+		};
+	};
+
+	fragment@1 {
+		target-path = "/soc/a55_apb0/spi@34010000";
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			spidev@1 {
+				status = "disabled";
+			};
+
+			aios_lcd: display@1 {
+				/* 第一个字符串决定固件名：/lib/firmware/st7796s.bin */
+				compatible = "st7796s", "panel-mipi-dbi-spi";
+				reg = <1>;
+				spi-max-frequency = <40000000>;
+				dc-gpios = <&ls_gpio0_porta 9 0>;
+				reset-gpios = <&ls_gpio0_porta 0 0>;
+				backlight = <&aios_lcd_bl>;
+				write-only;
+				width-mm = <74>;
+				height-mm = <49>;
+
+				panel-timing {
+					clock-frequency = <0>;
+					hactive = <480>;
+					vactive = <320>;
+					hfront-porch = <0>;
+					hsync-len = <0>;
+					hback-porch = <0>;
+					vfront-porch = <0>;
+					vsync-len = <0>;
+					vback-porch = <0>;
+				};
+			};
+		};
+	};
+
+	fragment@2 {
+		target-path = "/soc/a55_apb0/i2c@341c0000";
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			aios_touch: touchscreen@5d {
+				compatible = "goodix,gt911";
+				reg = <0x5d>;
+				interrupt-parent = <&dsp_gpio_porta>;
+				interrupts = <9 2>;
+				touchscreen-size-x = <320>;
+				touchscreen-size-y = <480>;
+			};
+		};
+	};
+};

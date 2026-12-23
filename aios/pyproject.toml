@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aios"
+version = "0.1.0"
+description = "RDK X5 的 AI 助手与算法展示屏"
+requires-python = ">=3.10"
+
+[project.scripts]
+aios = "aios.cli:main"
+
+[tool.setuptools]
+packages = ["aios"]

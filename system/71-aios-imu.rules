@@ -1,0 +1,11 @@
+# BMI088（驱动 aios_bmi088）：开机就选好通道、打开内核缓冲区，aiosd（input 组）只管读 /dev/iio:deviceX。
+# 不让 aiosd 自己开，是因为它在沙箱里，/sys 对它只读。
+SUBSYSTEM!="iio", GOTO="end"
+ACTION!="add", GOTO="end"
+ATTR{name}=="bmi088-accel", ATTR{scan_elements/in_accel_x_en}="1", ATTR{scan_elements/in_accel_y_en}="1", ATTR{scan_elements/in_accel_z_en}="1"
+ATTR{name}=="bmi088-gyro", ATTR{scan_elements/in_anglvel_x_en}="1", ATTR{scan_elements/in_anglvel_y_en}="1", ATTR{scan_elements/in_anglvel_z_en}="1"
+ATTR{name}=="bmi088-*", GROUP="input", MODE="0640", ATTR{scan_elements/in_timestamp_en}="1", ATTR{buffer/length}="256"
+# 攒够 8 帧（20ms）再唤醒读的程序
+ATTR{name}=="bmi088-*", ATTR{buffer/watermark}="8"
+ATTR{name}=="bmi088-*", ATTR{buffer/enable}="1"
+LABEL="end"

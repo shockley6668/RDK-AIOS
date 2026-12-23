@@ -1,0 +1,33 @@
+[Unit]
+Description=AIOS：AI 助手、屏幕界面和算法数据
+Wants=aios-hwd.service
+After=aios-hwd.service network.target
+
+[Service]
+User=aios
+Group=aios
+SupplementaryGroups=video input graphics
+EnvironmentFile=-/etc/aios/aios.env
+RuntimeDirectory=aios
+StateDirectory=aios
+UMask=0027
+# 屏归 aios 管时，让内核文字控制台离开它，否则桌面一启动切换控制台就把界面清黑。+ 表示这一步用 root
+ExecStartPre=+/bin/sh -c 'if [ -e /etc/udev/rules.d/72-aios-seat.rules ] && [ ! -e /sys/class/graphics/fb1 ]; then for c in /sys/class/vtconsole/*; do if grep -q "frame buffer" $$c/name; then echo 0 > $$c/bind; fi; done; fi'
+ExecStart=/opt/aios/venv/bin/python -c "from aios.daemon import main; main()"
+Restart=on-failure
+RestartSec=3
+Nice=5
+MemoryMax=500M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

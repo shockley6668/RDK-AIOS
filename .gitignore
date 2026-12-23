@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.venv/
+
+# kernel/build.sh 下载的内核源码和编译产物；编好的模块在 modules/ 里
+/kernel/src/
+/kernel/out/
+/kernel/drivers/*.ko
+/kernel/drivers/*.o
+/kernel/drivers/*.mod
+/kernel/drivers/*.mod.c
+/kernel/drivers/.*.cmd
+/kernel/drivers/Module.symvers
+/kernel/drivers/modules.order

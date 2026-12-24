@@ -1,12 +1,12 @@
 # RDK AIOS
 
-**AI-native software for the D-Robotics RDK X5, built around an Agent View.**
+**An AI-native operating system for the D-Robotics RDK X5.**
 
 English | [简体中文](README.zh-CN.md)
 
-RDK AIOS turns a development board into hardware that AI agents can use and people can supervise. Cameras, GPIO, the BPU, local language models and sensors become one set of capabilities. You can call them from a terminal, let Claude Code, Codex or Cursor call them over MCP, or tap them on a small touchscreen. The Agent View on that screen shows which agents are connected and what each one is doing.
+RDK AIOS puts the whole board behind one command, `aios`: peripherals, system, BPU inference, Model Zoo and local language models. You can type it in a terminal, or let Claude Code, Codex or Cursor call the same capabilities over MCP. You can see which agents are connected and what each one is doing, and hardware changes requested over MCP need a person's approval.
 
-It installs on top of the official RDK OS. There is nothing to reflash.
+It installs on top of the official RDK OS. There is nothing to reflash. A small touchscreen is optional.
 
 | Home | Agent View |
 |---|---|
@@ -16,7 +16,7 @@ It installs on top of the official RDK OS. There is nothing to reflash.
 
 ## Design philosophy
 
-Most boards were designed for a person at a keyboard, and AI was added later as one more demo. RDK AIOS starts from a different question: what should an operating environment look like when many of its users are agents?
+Most boards were designed for a person at a keyboard, and AI was added later as one more demo. RDK AIOS starts from a different question: what should an operating system look like when many of its users are agents?
 
 **1. One capability, every interface.**
 Each thing the board can do is registered once, with a name, typed parameters and a risk level. The CLI command, the MCP tool and the tool given to the on-board assistant are all generated from that one entry. An agent never gets a second-class API, and a person can always run by hand what an agent ran.

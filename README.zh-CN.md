@@ -1,8 +1,10 @@
-# RDK AIOS：带 Agent View 的 AI Native 软件
+# RDK AIOS：RDK X5 上的 AI Native 操作系统
 
 [English](README.md) | 简体中文
 
-叠加在官方 RDK OS 上，不用重新烧录。外设、BPU 推理和本地大模型都能用命令行控制，也能让 Claude 来操作；常用的在触摸屏上点。
+整块板子收进一条 `aios` 命令：外设、系统、BPU 推理、Model Zoo、本地大模型都在里面。你在终端里敲，或者让 Claude Code、Codex、Cursor 通过 MCP 来调，用的是同一套能力。哪个 AI 连着、在做什么，随时能查；它要动硬件，先请人批准。
+
+直接装在官方 RDK OS 上，不用重新烧录。
 
 插上什么硬件，AI 就多一项能力：USB 相机插上，屏上弹出算法列表；麦克风和扬声器插上，就能语音对话（目前只能聊天，还不能用说话控制硬件）。
 屏幕和 IMU 都是可选件，不装也能用。
